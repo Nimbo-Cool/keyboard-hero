@@ -2119,10 +2119,9 @@ function drawWorld() {
   const fr = !hero.onGround ? 'jump' : Math.abs(hero.vx) > 1 ? (Math.floor(hero.anim) % 2 ? 'walk1' : 'walk2') : 'stand';
   const img = hero.face > 0 ? F[fr].r : F[fr].l;
   const hx = rp(rp(hero.x) - 2 - cam), hy = rp(hero.y - 2);
-  const wk = WEAPONS[me.eq].kind, ws = weaponSprite(wk);
   cx.drawImage(img, hx - (F.ox || 0), hy - (F.oy || 0));
   if (me.club && me.club.wear && me.club.wear.aura) drawAura(cx, hx + 7, hy + 10, world.t, me.club.wear.aura);
-  if (hero.face > 0) cx.drawImage(ws, hx + 10, hy + 4); else cx.drawImage(flipC(ws), hx - ws.width + 4, hy + 4);
+  drawHeld(cx, F, hx, hy, hero.face);
   if (world.fx && world.fx.length) drawFx(cam);
   if (A.dark) drawDark(cam);
   // 出口提示
@@ -2343,7 +2342,7 @@ WAVES.drag = (w, A, done) => {
     const el = document.createElement('div'); el.className = 'chip'; el.textContent = it.t; dz.appendChild(el);
     const c = i % cols, r = Math.floor(i / cols);
     el.style.maxWidth = Math.max(110, cw - 12) + 'px';  // 字很長、欄很窄時自動換行，不會跑出框
-    it.ox = c * cw + rnd(6, Math.max(8, cw - el.offsetWidth - 6)); it.oy = r * rh + rnd(6, Math.max(8, rh - el.offsetHeight - 6));
+    it.ox = c * cw + (cw - el.offsetWidth) / 2; it.oy = r * rh + (rh - el.offsetHeight) / 2;
     it.ox = Math.max(4, Math.min(it.ox, dz.clientWidth - el.offsetWidth - 4)); it.oy = Math.max(4, Math.min(it.oy, dz.clientHeight - el.offsetHeight - 4));
     el.style.left = it.ox + 'px'; el.style.top = it.oy + 'px';
     let sx = 0, sy = 0, dragging = false;
@@ -4332,7 +4331,7 @@ async function startBattle(m) {
   const name = (forbid ? (fl ? '😈禁忌傳說・' : fg ? '😈禁忌黃金・' : '😈禁忌') : legend ? '🌟傳說' : elite ? '✨黃金' : '') + M.n;
   st.name = name;
   if (M.boss) SFX.boss(); else SFX.swing();
-  const heroImg = scaled(heroSprites(lookCode()).stand.r, 4), petA = petAct();
+  const heroImg = heroWithWeapon(4), petA = petAct();
   const ms = monSprite(m.kind, 0);
   const monImg = scaled(ms, clamp(Math.floor((M.boss ? 112 : 84) / ms.height), 1, 4));
   const monFlip = flipH(monImg);
@@ -4358,6 +4357,7 @@ async function startBattle(m) {
   if (st.traits.length && !me.flags['seen_' + m.kind]) { me.flags['seen_' + m.kind] = 1; await say(`${M.n}的特性：${st.traits.map(t => `${TRAITS[t].n}（${TRAITS[t].d}）`).join('、')}`, 2600); }
   if (!me.flags.tutBattle) { me.flags.tutBattle = 1; await say('戰鬥教學：用滑鼠點「⚔️ 攻擊」，再完成挑戰。挑戰做得越好，傷害越高！', 2600); }
   if (!me.flags.tutSkill) { me.flags.tutSkill = 1; await say('小提示：挑戰做得好會累積<b style="color:#8ad0ff">藍色能量</b>，集滿可以放「✨ 大絕招」！', 2600); }
+  if (B.st !== st) return;   // 開場還沒演完就離開了
   battleLoop();
 }
 function updBars() {
@@ -11986,7 +11986,7 @@ const QGONE = {};   // 被拿掉的關卡 → 它的前一關
         ['作品畫到一半，下課鐘響了，要先做什麼？', ['先存檔再關電腦', '直接關掉螢幕', '拔掉電線', '什麼都不用做'], '先<b>存檔</b>，作品才不會不見。'],
         ['打字的時候，眼睛應該看哪裡？', ['看螢幕', '一直盯著鍵盤', '看隔壁同學', '閉起來'], '手指回基本位置，眼睛<b>看螢幕</b>。'],
         ['網頁跳出「恭喜中獎，請輸入姓名和電話」，怎麼辦？', ['不要填，告訴老師或家人', '趕快填好領獎', '叫同學一起填', '一直點它'], '個人資料<b>不可以隨便給</b>。'],
-        ['桌面上的檔案越來越多、越來越亂，怎麼辦？', ['用資料夾分類放好', '全部刪掉', '不要管它', '把螢幕關掉'], '用<b>資料夾</b>分類。']]), 4)], '想想平常上電腦課，老師是怎麼提醒的！', 'paper'],
+        ['桌面上的檔案越來越多、越來越亂，怎麼辦？', ['用資料夾分類放好', '全部刪掉', '不要管它', '把螢幕關掉'], '用<b>資料夾</b>分類。']]), 4)], '想想平常上課時，老師是怎麼提醒的！', 'paper'],
     ['q_caps3', 'q_y3e', '空白鍵和兩個單字', '␣', ['學大寫以前，先學一個小本領！', '兩個英文單字中間要空一格，用<b>大拇指</b>按一下空白鍵。'], '空白鍵按得很順！', [
       EN('兩個單字', '兩個單字中間，用<b>大拇指</b>按一下<b>空白鍵</b>。', ['good job', 'thank you', 'see you', 'my book', 'red apple', 'big dog', 'hot tea', 'blue sky'], 6, 150)], '單字和單字中間，按一下空白鍵！'],
     ['q_x3h', 'q_y3f', '城門的價目表', '🔢', ['站住！……喔，是教官的介紹信。', '城門旁邊小攤子的價目表被伯爵的手下弄亂了，上面有數字，也有符號。', '你剛學會 Shift，馬上來用！'], '價目表又看得懂了！', [
@@ -16787,7 +16787,7 @@ WAVES.pcsim = (w, A, done) => {
   Object.values(COMMON_MINIS).forEach(doMini); Object.values(PACKS).forEach(P => Object.values(P.minis || {}).forEach(doMini));
   window.__tipUnused = FIX.map(f => plain(f[0])).filter(k => !used.has(k));
   // 沒過關時的提醒：只有加油的話，換成「下次怎麼做」
-  const VAGUE = /^(慢慢來，再試一次！|再試一次，你可以的！|再試一次好嗎？我相信你！|再想想看，你一定可以！|沒關係，再來一次！|再試一次。這些你都學過的。|再試一次，讓我看看你真正的實力。|多練一次就會更穩！|再看一次教學卡，你一定會的！|還差一點點，多練幾次再來考！|還差一點！多練幾次再來挑戰。|回頭想想學過的本領，你一定可以！|慢慢來，想想這學期學過的！|想想這學期學的！|想想之前學過的，再挑戰一次！|想想(程式島|簡報城|設計學院|遊戲工廠|實驗室)學過的！|想想三年級學過的，再試一次！|想想平常上電腦課，老師是怎麼提醒的！|看清楚任務，慢慢來，再試一次！)$/;
+  const VAGUE = /^(慢慢來，再試一次！|再試一次，你可以的！|再試一次好嗎？我相信你！|再想想看，你一定可以！|沒關係，再來一次！|再試一次。這些你都學過的。|再試一次，讓我看看你真正的實力。|多練一次就會更穩！|再看一次教學卡，你一定會的！|還差一點點，多練幾次再來考！|還差一點！多練幾次再來挑戰。|回頭想想學過的本領，你一定可以！|慢慢來，想想這學期學過的！|想想這學期學的！|想想之前學過的，再挑戰一次！|想想(程式島|簡報城|設計學院|遊戲工廠|實驗室)學過的！|想想三年級學過的，再試一次！|想想平常上課時，老師是怎麼提醒的！|看清楚任務，慢慢來，再試一次！)$/;
   const HOW = { drag: '先看清楚卡片上的字，再拖到對的箱子！', order: '先找出第一步，再一步一步往下排！', quiz: '每個答案都讀完，再選最好的那個！', entype: '看準字母再打，大寫要按住 Shift！', zhtype: '打完看一遍，字不對就按 ← 移回去重選！', keyrain: '手指先放回 F 和 J，看準再按！', holdKey: '先按住 Ctrl 不放，再按字母！', pointAt: '先讀完題目，再點圖上的位置！', blocks: '先執行看看，停在哪裡就從哪裡改！', monster: '先打最靠近你的那一隻！', cast: '照順序按，一個一個來！', click: '先把滑鼠移到上面，再按！', judge: '比比看：哪一張看得比較清楚？', align: '靠近虛線框，看到粉紅色的線再放開！', present: 'F5 開始、→ 下一張、Esc 結束！', video: '先看上面的任務，一步做完再做下一步！', wordDoc: '先反白，再按上面的按鈕！', pptBuild: '先選版面，再點標題框打字！', desktop: '點兩下是打開，右鍵會跳出選單！' };
   Object.values(PACKS).forEach(P => P.quests.forEach(q => { if (!q.mini || !q.fail || !VAGUE.test(plain(q.fail))) return; const m = (P.minis || {})[q.mini] || COMMON_MINIS[q.mini], L = (m && m.waves || []).map(w => w.type).filter(t => HOW[t]); if (L.length) q.fail = HOW[L.find(t => t !== 'quiz') || 'quiz']; }));
   // 任務目標：一定寫出「在哪裡」和「找誰」
@@ -17138,7 +17138,7 @@ function openQuests() {
       <div class="qpt"><span>${cur >= n ? '🎉 主線全部完成！' : `第 <b>${cur + 1}</b> 關／共 ${n} 關`}</span><span>${cur >= n ? '' : nb == null ? '' : nb === cur ? '👑 現在就是魔王關！' : `👑 再 ${nb - cur} 關就遇到魔王`}</span></div></div>
     ${q ? `<div class="qitem cur"><b style="font-size:20px">▶ ${lk ? '還沒開放' : q.t}</b><br>${lk ? '前面的路要等老師開放。先做支線委託、爬挑戰塔吧！' : q.g}${!lk && q.need ? `（${me.qn}/${q.need}）` : ''}</div>` : ''}${sideListHtml()}
     ${D.length ? `<button class="pbtn small" style="width:240px;margin-top:10px" onclick="QFOLD.done=!QFOLD.done;openQuests()">${QFOLD.done ? '▲ 收起做完的任務' : `▼ 看做完的任務（${D.length}）`}</button>${QFOLD.done ? `<div class="qdone">${D.map((x, i) => `<div>${x.boss ? '👑' : '✅'} ${i + 1}. ${x.t}<span>${star(x)}</span></div>`).join('')}</div>` : ''}` : ''}
-    <p style="font-weight:800">操作：← → 走路　空白鍵 跳　↑ 說話／進門　B 背包　Q 任務　M 圖鑑　Esc 設定</p>`);
+    <p style="font-weight:800">操作：← → 走路　空白鍵 跳　↑ 說話／進門　B 背包　Q 任務　M ${PACK && PACK.legend ? '地圖' : '圖鑑'}　Esc 設定</p>`);
 }
 // 上方按鈕的紅點：有事情可以做的時候才亮
 function hudBadges() {
@@ -20601,13 +20601,13 @@ function openShop(type) {
   ['likeb', 'yaham', 'pbow', 'smspear', 'wabook', 'shalun'].forEach(id => { if (!WEAPON_ORDER.includes(id)) WEAPON_ORDER.push(id); if (PACK.shop && !PACK.shop.includes(id)) PACK.shop.push(id); });
   const body = type === 'weapon'
     ? WEAPON_ORDER.filter(id => WEAPONS[id].price > 0 && (PACK.shop ? PACK.shop.includes(id) : !WEAPONS[id].legend)).map(id => { const w = WEAPONS[id], K = KIND[w.kind], own = me.weapons.includes(id);
-        return `<div class="icard ${own ? 'eq' : ''}"><div class="in">${K.icon} ${w.n}　攻擊 ${w.atk}</div><div class="id">${K.n}：${K.how}<br>擅長打：${K.good}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}</div>
-          ${own ? '<b>✅ 已擁有</b>' : `<button class="pbtn small" style="width:210px" ${me.gold < priceOf('w', id) ? 'disabled' : ''} onclick="buy('w','${id}',1,${priceOf('w', id)})">🪙 ${priceTag('w', id)} 購買</button>`}</div>`; }).join('')
+        return `<div class="icard iwc ${own ? 'eq' : ''}"><div class="wtop">${wCanvas(id)}<div><div class="in">${w.n}</div><div class="wk">${K.icon} ${K.n}　攻擊 ${w.atk}</div></div></div><div class="id">${K.how}<br>擅長打：${K.good}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}</div>
+          ${own ? '<b class="ownb">✅ 已擁有</b>' : `<button class="pbtn small" style="width:210px" ${me.gold < priceOf('w', id) ? 'disabled' : ''} onclick="buy('w','${id}',1,${priceOf('w', id)})">🪙 ${priceTag('w', id)} 購買</button>`}</div>`; }).join('')
     : Object.keys(ITEMS).map(k => `<div class="icard"><div class="in">${ITEMS[k].icon} ${ITEMS[k].n}（有 ${me.items[k] || 0} 個）</div><div class="id">${ITEMS[k].desc}</div>
         <div class="shop2"><button class="pbtn small" ${me.gold < priceOf('i', k) ? 'disabled' : ''} onclick="buy('i','${k}',1,${priceOf('i', k)})">🪙 ${priceTag('i', k)}</button><button class="pbtn small blue" ${me.gold < priceOf('i', k) * 5 ? 'disabled' : ''} onclick="buy('i','${k}',5,${priceOf('i', k)})">買 5 個</button></div></div>`).join('');
   openModal(`<div class="mtitle">${type === 'weapon' ? '⚒️ 鐵匠鋪' : '🌿 藥草屋'}<span style="font-size:18px">🪙 ${me.gold}</span><button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">離開</button></div>
     ${saleBar(type === 'weapon' ? 'w' : 'i')}<div class="grid2">${body}</div>${type === 'weapon' ? '<p style="font-weight:800">買了新武器記得到「🎒 背包」裝備，或戰鬥中按「🔄 換武器」。</p>' + upgradeHtml() : ''}`);
-  UI.shop = type;
+  UI.shop = type; paintArts();
 }
 const W_NOTE = { likeb: '👍 LIKE！完美命中時大絕招能量多 10', yaham: '☄️ 流星 YA！完美命中時有機會召喚流星，傷害多 30%', smspear: '🔇 沉默之刺：完美命中時，怪物下一個特殊招式放不出來', wabook: '☀️ 巫老師早安：每場戰鬥第一次攻擊時，回復 15% 血量', pbow: '🏹 老師的叮嚀：完美命中時傷害多 10%', shalun: '👑 沙崙鎮店之寶，不能強化' };
 function buy(t, id, n = 1, seen) {
@@ -20637,7 +20637,7 @@ function offlineTitleScreen() {
       <div style="margin-top:14px;font-size:22px;font-weight:900;color:#ffe3a3">${sems[pickGrade + '-' + pickSem] ? `${pickGrade}${SEM_NAME[pickSem]}：${sems[pickGrade + '-' + pickSem].title}` : `${pickGrade}${SEM_NAME[pickSem]}：🔒 製作中，敬請期待`}</div>
       <div style="margin-top:12px"><button class="pbtn green big" ${sems[pickGrade + '-' + pickSem] ? '' : 'disabled'} onclick="showLogin()">▶ 開始冒險</button></div>
     </div>
-    <div style="margin-top:12px;font-size:12px;line-height:1.5;color:#a89a80">本遊戲為電腦課的教學練習工具，免費、非營利。僅供教學使用，切勿使用於任何形式的商業內容。</div>
+    <div style="margin-top:12px;font-size:12px;line-height:1.5;color:#a89a80">本遊戲為彈性學習課程（資訊科技）的教學練習工具，免費、非營利。僅供教學使用，切勿使用於任何形式的商業內容。</div>
     <div style="margin-top:4px;font-size:13px;color:#a89a80">秉亨老師 × Claude 協同製作　｜　<button class="link" onclick="showTeacher()">👩‍🏫 老師專區</button>${window.ONLINE && typeof NET !== 'undefined' && NET.ok ? '　｜　<button class="link" onclick="showTitle()">☁️ 回連線版登入</button>' : ''}</div></div>`;
   UI.enter = () => { if (PACKS[pickGrade + '-' + pickSem]) showLogin(); };
 }
@@ -21451,8 +21451,8 @@ function festShop(f) {
   const id = festWeaponId(f), w = WEAPONS[id], K = KIND[w.kind], own = me.weapons.includes(id);
   world.active = false;
   openModal(`<div class="mtitle">${f.icon} ${f.n}市集<span style="font-size:18px">🪙 ${me.gold}</span><button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">離開</button></div>
-    ${saleBar('w')}<div class="grid2"><div class="icard ${own ? 'eq' : ''}"><div class="in">${K.icon} ${w.n}　攻擊 ${w.atk}</div><div class="id">${K.n}：${K.how}<br>擅長打：${K.good}<br><b style="color:#b4532a">節日加成：${FEST_PERK[w.perk]}</b></div>
-      ${own ? '<b>✅ 已擁有</b>' : `<button class="pbtn small" style="width:210px" ${me.gold < priceOf('w', id) ? 'disabled' : ''} onclick="festBuy('${id}')">🪙 ${priceTag('w', id)} 購買</button>`}</div></div>
+    ${saleBar('w')}<div class="grid2"><div class="icard iwc ${own ? 'eq' : ''}"><div class="wtop">${wCanvas(id)}<div><div class="in">${w.n}</div><div class="wk">${K.icon} ${K.n}　攻擊 ${w.atk}</div></div></div><div class="id">${K.how}<br>擅長打：${K.good}<br><b style="color:#b4532a">節日加成：${FEST_PERK[w.perk]}</b></div>
+      ${own ? '<b class="ownb">✅ 已擁有</b>' : `<button class="pbtn small" style="width:210px" ${me.gold < priceOf('w', id) ? 'disabled' : ''} onclick="festBuy('${id}')">🪙 ${priceTag('w', id)} 購買</button>`}</div></div>
     <p style="font-weight:800">${f.n}限定！只有節日期間買得到，買了以後永遠是你的。<br>買了記得到「🎒 背包」裝備。金幣不夠的話，先去完成節日任務和主線吧！</p>`);
 }
 function festBuy(id) {
@@ -21894,6 +21894,242 @@ addEventListener('keydown', e => {
 .arnetb{display:flex;gap:10px}.arnetb .pbtn{flex:1}
 @media(max-width:900px){.argrid{grid-template-columns:repeat(3,1fr)}.arcols{grid-template-columns:1fr}.arsub{display:none}}
 @media(max-height:800px){.arhall .arcard b{font-size:18px}.arcat{margin:8px 0 6px}.arcard span{font-size:13px}.arbox{margin-top:10px;padding-bottom:10px}.arstart{margin-top:10px}}`; document.head.appendChild(st); }
+// =====================================================================
+//  武器造型：每一把武器都有自己的樣子（以前同一類武器共用一張圖）
+//  武器外觀：衣櫃新增「武器」分類，只換手上拿的樣子，攻擊力和打法完全不變
+//  ‧外觀存在 me.club.wear.weap；沒有選就是武器本來的樣子，舊存檔不用轉換
+// =====================================================================
+// ---------- 畫法：同一類武器用同一個骨架，再換形狀、顏色和裝飾 ----------
+const WB = {
+  // a 亮邊、b 刀身、c 暗邊、g 護手、h 握把、gem 寶石、L 刀長、bw 刀寬、gw 護手寬、x 另外畫
+  sword: (o, P) => { const L = o.L || 9, bw = o.bw || 2, gw = o.gw || 5, x = 4, y0 = 13 - L; const l = x - (bw >> 1);
+    P.rect(l, y0 + 1, bw, L - 1, o.b); P.rect(l, y0 + 1, 1, L - 1, o.a); if (bw > 2) P.rect(l + bw - 1, y0 + 2, 1, L - 2, o.c || o.b); P.rect(l + (bw > 2 ? 1 : 0), y0, bw > 2 ? bw - 2 : 1, 1, o.a);
+    P.rect(x - (gw >> 1), 13, gw, 1, o.g); P.rect(x - 1, 14, 2, 3, o.h); P.rect(x - 1, 17, 2, 1, o.g); if (o.gem) P.rect(x - 1, 13, 2, 1, o.gem); if (o.x) o.x(P, y0); },
+  bow: (o, P) => { P.rect(0, 1, 1, 14, o.s || '#f4f4f4'); for (let y = 0; y < 16; y++) { const x = Math.round(1 + Math.sin(y / 15 * Math.PI) * (o.r || 3.8)); P.px(x, y, y % 4 === 3 && o.c ? o.c : o.a); if (o.t) P.px(x + 1, y, o.b || o.a); } P.rect(4, 7, 2, 3, o.h); if (o.x) o.x(P); },
+  staff: (o, P) => { P.rect(4, 6, 1, 12, o.h); if (o.h2) for (let y = 7; y < 18; y += 3) P.px(4, y, o.h2); o.x(P); },
+  book: (o, P) => { P.rect(0, 1, 11, 10, o.a); P.rect(1, 2, 9, 8, o.b); P.rect(5, 1, 1, 10, o.s); P.rect(0, 11, 11, 1, '#f4ecd8'); [[0, 1], [10, 1], [0, 10], [10, 10]].forEach(([x, y]) => P.px(x, y, o.s)); if (o.x) o.x(P); },
+  hammer: (o, P) => { P.rect(5, 5, 2, 12, o.h); if (o.h2) for (let y = 7; y < 17; y += 3) P.rect(5, y, 2, 1, o.h2); if (o.x0) o.x0(P); else { P.rect(1, 0, 10, 6, o.b); P.rect(1, 0, 10, 1, o.a); P.rect(1, 5, 10, 1, o.c); P.rect(1, 0, 1, 6, o.a); } if (o.x) o.x(P); },
+  boom: (o, P) => { for (let i = 0; i < 8; i++) P.rect(i, 9 - i, 3, 2, i % 3 === 2 && o.c ? o.c : o.a); for (let i = 0; i < 7; i++) P.rect(i + 2, 9, 2, 3, i % 3 === 2 && o.c ? o.c : o.b); P.rect(0, 8, 2, 3, o.t); P.rect(8, 1, 2, 2, o.t); P.rect(9, 9, 2, 3, o.t); if (o.x) o.x(P); },
+  dual: (o, P) => { [[1, 3], [6, 1]].forEach(([x, y]) => { P.rect(x, y + 1, 2, 8, o.b); P.rect(x, y, 1, 9, o.a); P.rect(x - 1, y + 9, 4, 1, o.g); P.rect(x, y + 10, 2, 3, o.h); }); if (o.x) o.x(P); },
+  spear: (o, P) => { P.rect(3, 6, 1, 13, o.h); if (o.h2) for (let y = 8; y < 19; y += 3) P.px(3, y, o.h2); if (!o.nohead) { P.rect(2, 2, 3, 4, o.b); P.rect(2, 2, 1, 4, o.a); P.px(3, 0, o.a); P.rect(3, 1, 1, 1, o.b); P.rect(1, 6, 5, 1, o.g); } if (o.x) o.x(P); },
+  whip: (o, P) => { P.rect(0, 12, 2, 5, o.h); P.rect(0, 11, 2, 1, o.g); [[2, 10], [3, 9], [4, 8], [4, 7], [5, 6], [6, 5], [7, 5], [8, 4], [9, 3], [9, 2]].forEach(([x, y], i) => { P.px(x, y, i % 2 ? o.a : o.b); if (o.t) P.px(x + 1, y, i % 2 ? o.b : o.a); }); P.rect(9, 0, 2, 2, o.e); if (o.x) o.x(P); },
+  cannon: (o, P) => { P.rect(1, 2, 11, 5, o.b); P.rect(1, 2, 11, 1, o.a); P.rect(1, 6, 11, 1, o.c); P.rect(11, 1, 2, 7, o.g); P.rect(3, 7, 3, 4, o.h); P.rect(12, 3, 1, 3, o.e); P.rect(5, 0, 3, 2, o.g); if (o.x) o.x(P); },
+  talis: (o, P) => { P.rect(0, 0, 8, 14, o.b); P.rect(0, 0, 8, 1, o.a); P.rect(0, 13, 8, 1, o.a); P.rect(3, 2, 2, 10, o.r); P.rect(1, 4, 6, 1, o.r); P.rect(2, 7, 4, 1, o.r); P.px(1, 10, o.r); P.px(6, 10, o.r); if (o.x) o.x(P); },
+  shield: (o, P) => { P.rect(0, 1, 11, 8, o.a); P.rect(1, 9, 9, 2, o.a); P.rect(2, 11, 7, 1, o.a); P.rect(4, 12, 3, 1, o.a); P.rect(1, 2, 9, 6, o.b); P.rect(2, 8, 7, 2, o.b); P.rect(4, 10, 3, 1, o.b); if (o.x) o.x(P); }
+};
+const WSIZE = { sword: [9, 18], bow: [8, 16], staff: [9, 18], book: [11, 12], hammer: [12, 17], boom: [11, 12], dual: [9, 14], spear: [7, 19], whip: [11, 17], cannon: [13, 11], talis: [8, 14], shield: [11, 13] };
+const wx = (L, c) => P => L.forEach(([x, y, w = 1, h = 1, col]) => P.rect(x, y, w, h, col || c));
+const orb = (a, b, r = 3) => P => { P.ell(4.5, 3.5, r, r, b); P.ell(4.5, 3.5, r - 1, r - 1, a); P.px(3, 2, '#fff'); };
+const star5 = (a, b, y = 0) => P => { P.rect(4, y, 1, 7, a); P.rect(1, y + 2, 7, 2, a); P.rect(2, y + 4, 5, 2, a); P.px(2, y + 6, b); P.px(6, y + 6, b); P.rect(4, y + 3, 1, 1, '#fff'); };
+const ST = { a: '#ffffff', b: '#c9d3df', c: '#8a96a6' };
+// 每一把武器：[骨架, 設定]
+const WART = {
+  wsword: ['sword', { a: '#d9a86a', b: '#b8824a', g: '#7a4e2d', h: '#5a3a22', L: 8 }],
+  csword: ['sword', { a: '#f0b088', b: '#c9784a', g: '#8a4a2a', h: '#4a2a1a' }],
+  isword: ['sword', { ...ST, bw: 3, g: '#5a6470', h: '#3a2a20', L: 10 }],
+  legend: ['sword', { a: '#fffbe0', b: '#ffe27a', c: '#e0a83a', bw: 3, L: 12, gw: 7, g: '#e8b04a', h: '#3a5fb0', gem: '#ff5a6a', x: P => { P.px(0, 12, '#ffd23f'); P.px(8, 12, '#ffd23f'); P.px(4, 5, '#fff'); P.px(4, 8, '#fff'); } }],
+  hbow: ['bow', { a: '#a8703a', h: '#5a3a1b' }],
+  lbow: ['bow', { a: '#7a4e2d', b: '#c98a4e', t: 1, h: '#3a2a1a', c: '#ffd23f' }],
+  wstaff: ['staff', { h: '#8a5a2b', x: P => { P.ell(4.5, 3.5, 2.6, 2.6, '#a8703a'); P.px(4, 3, '#6abe30'); P.px(6, 1, '#6abe30'); P.px(7, 0, '#6abe30'); } }],
+  sstaff: ['staff', { h: '#5a4a8a', h2: '#a89ae0', x: star5('#ffe14a', '#ffb43a') }],
+  mbook: ['book', { a: '#5b2f94', b: '#8a55cc', s: '#e8c13a', x: wx([[2, 4, 2], [2, 6, 2], [7, 4, 2], [7, 6, 2]], '#fff') }],
+  gbook: ['book', { a: '#b47d26', b: '#ffd23f', s: '#fff3a8', x: P => { P.rect(7, 4, 2, 4, '#e04f3f'); P.rect(2, 4, 2, 1, '#8a5a14'); P.rect(2, 6, 2, 1, '#8a5a14'); } }],
+  whammer: ['hammer', { a: '#d9a86a', b: '#b8824a', c: '#8a5a2b', h: '#7a4e2d' }],
+  ihammer: ['hammer', { ...ST, b: '#a8b4c4', h: '#5a3a22', x: wx([[3, 2, 1, 2], [8, 2, 1, 2]], '#5a6470') }],
+  wboom: ['boom', { a: '#d09a5e', b: '#b87e42', t: '#7a4e2d' }],
+  sboom: ['boom', { a: '#7ab0ff', b: '#4a82e0', c: '#ffe14a', t: '#fff3a8' }],
+  wspear: ['spear', { h: '#a8703a', a: '#e8d0a8', b: '#c9a878', g: '#7a4e2d' }],
+  ispear: ['spear', { h: '#5a6470', h2: '#c9d1dc', a: '#fff', b: '#b8c4d4', g: '#3a7bd5', x: wx([[1, 7, 1, 2], [5, 7, 1, 2]], '#e04f3f') }],
+  wwhip: ['whip', { a: '#6a9a3a', b: '#8ac04a', h: '#6b4423', g: '#a8703a', e: '#4c7a2a', x: wx([[3, 7], [6, 3]], '#ff9ab8') }],
+  iwhip: ['whip', { a: '#7a8898', b: '#dfe6ee', t: 1, h: '#3a2a20', g: '#c79a3b', e: '#5a6470' }],
+  wcannon: ['cannon', { a: '#8a96a6', b: '#5a6878', c: '#3e4a58', g: '#3a3a44', h: '#7a4e2d', e: '#ffb43a' }],
+  gcannon: ['cannon', { a: '#fff3a8', b: '#ffd23f', c: '#c98a1a', g: '#b47d26', h: '#7a2a2a', e: '#ff5a3a', x: wx([[3, 4, 1, 1], [6, 4, 1, 1], [9, 4, 1, 1]], '#e04f3f') }],
+  wtalis: ['talis', { a: '#d8b45a', b: '#f7e7a8', r: '#c0392b' }],
+  gtalis: ['talis', { a: '#e04f3f', b: '#ffd23f', r: '#a8231a', x: wx([[0, 0], [7, 0], [0, 13], [7, 13]], '#fff3a8') }],
+  // 節日武器
+  f_teacher: ['sword', { a: '#fff', b: '#ffe8d8', c: '#ffc8a8', bw: 3, L: 10, gw: 7, g: '#e04f3f', h: '#7a4e2d', gem: '#6abe30', x: P => { P.rect(3, 6, 3, 2, '#ff7aa8'); P.px(4, 8, '#ff7aa8'); } }],
+  f_moon: ['hammer', { h: '#a8703a', x0: P => { P.rect(2, 0, 8, 7, '#f7ecd0'); P.rect(2, 0, 8, 1, '#fff'); P.rect(2, 6, 8, 1, '#d8b878'); P.ell(6, 3.5, 2, 2, '#ffd23f'); P.px(5, 2, '#fff8d0'); } }],
+  f_halloween: ['boom', { a: '#ff9a34', b: '#e07a14', c: '#b45a12', t: '#4a2a6a', x: wx([[4, 6], [7, 9, 1, 1]], '#ffe14a') }],
+  f_xmas: ['spear', { h: '#fff', nohead: 1, g: '#e04f3f', x: P => { for (let y = 3; y < 19; y += 4) P.rect(3, y, 1, 2, '#e04f3f'); P.rect(3, 0, 3, 1, '#fff'); P.rect(6, 1, 1, 3, '#e04f3f'); P.px(3, 1, '#e04f3f'); P.px(5, 0, '#e04f3f'); P.rect(1, 6, 5, 1, '#2f9a3a'); P.px(3, 6, '#ffd23f'); P.px(1, 7, '#2f9a3a'); P.px(5, 7, '#2f9a3a'); } }],
+  f_newyear: ['bow', { a: '#2f5fa8', b: '#5aa7e0', t: 1, h: '#ffd23f', c: '#ff7aa8', x: wx([[1, 0, 2, 1, '#ffe14a'], [1, 15, 2, 1, '#ffe14a'], [6, 4, 1, 1, '#ff7aa8'], [6, 12, 1, 1, '#6abe30']]) }],
+  f_spring: ['hammer', { h: '#7a1f1f', h2: '#ffd23f', x0: P => { [1, 4, 7].forEach(x => { P.rect(x, 1, 3, 5, '#e04f3f'); P.rect(x, 1, 3, 1, '#ffd23f'); P.rect(x, 5, 3, 1, '#ffd23f'); P.px(x, 3, '#ff8a6a'); }); P.px(10, 0, '#ffe14a'); P.px(11, 1, '#ff9a34'); } }],
+  f_lantern: ['whip', { a: '#c9952a', b: '#ffe08a', h: '#7a1f1f', g: '#ffd23f', e: '#e04f3f', x: P => { P.rect(8, 0, 3, 4, '#e04f3f'); P.rect(9, 0, 1, 4, '#ffb08a'); P.rect(8, 4, 3, 1, '#ffd23f'); } }],
+  f_children: ['boom', { a: '#5aa7e0', b: '#ffd23f', c: '#e04f3f', t: '#6abe30', x: wx([[1, 9, 2, 2]], '#fff') }],
+  f_mother: ['bow', { a: '#4c9a3a', b: '#7cc456', t: 1, h: '#2f6a2a', x: P => { [[1, 0], [1, 13]].forEach(([x, y]) => { P.rect(x, y, 3, 3, '#ff7aa8'); P.px(x + 1, y + 1, '#ffd6e2'); P.px(x, y, '#e0457a'); }); } }],
+  f_dragon: ['sword', { a: '#b8e88a', b: '#5fae3a', c: '#3f8f3a', bw: 3, L: 11, g: '#ffd23f', h: '#e04f3f', x: P => { [2, 5, 8].forEach((y, i) => { P.px(i % 2 ? 6 : 2, y + 1, '#5fae3a'); }); P.px(3, 14, '#ffd23f'); } }],
+  // 特殊武器
+  shalun: ['sword', { a: '#ffffff', b: '#8ae4ff', c: '#3a9ae0', bw: 3, L: 13, gw: 9, g: '#ffd23f', h: '#1f4f8a', x: P => { P.rect(4, 0, 1, 12, '#e8fbff'); P.rect(2, 12, 5, 2, '#ffb43a'); P.rect(3, 12, 3, 2, '#ffe14a'); P.px(4, 12, '#fff'); P.px(0, 12, '#fff3a8'); P.px(8, 12, '#fff3a8'); P.px(1, 3, '#bff4ff'); P.px(7, 6, '#bff4ff'); P.px(1, 9, '#bff4ff'); P.rect(3, 17, 3, 1, '#ffe14a'); } }],
+  pbow: ['bow', { a: '#e8b04a', b: '#fff3a8', t: 1, h: '#2f5fa8', s: '#bfe8ff', r: 4, x: P => { P.rect(1, 0, 3, 1, '#ffe14a'); P.rect(1, 15, 3, 1, '#ffe14a'); P.rect(4, 6, 2, 1, '#e04f3f'); P.rect(4, 10, 2, 1, '#e04f3f'); P.px(6, 8, '#6abe30'); P.px(7, 7, '#6abe30'); P.px(3, 2, '#fff'); P.px(3, 13, '#fff'); } }],
+  likeb: ['boom', { a: '#3a8af0', b: '#2a6fd0', t: '#bfe0ff', x: P => { P.g.clearRect(0, 0, 11, 12); P.rect(4, 0, 3, 5, '#ffd8a8'); P.rect(3, 3, 7, 7, '#ffd8a8'); P.rect(3, 5, 7, 1, '#e8b078'); P.rect(3, 7, 7, 1, '#e8b078'); P.rect(0, 4, 3, 7, '#3a8af0'); P.rect(0, 4, 1, 7, '#9acbff'); P.px(4, 0, '#fff0dc'); P.px(9, 0, '#ffe14a'); P.px(10, 1, '#ffe14a'); } }],
+  yaham: ['hammer', { h: '#5a3a22', h2: '#ffd23f', x0: P => { P.ell(4.5, 3.5, 4, 3.6, '#8a5a4a'); P.ell(4, 3, 2.6, 2.2, '#b87a5a'); P.px(3, 3, '#5a3a30'); P.px(6, 4, '#5a3a30'); P.rect(8, 0, 2, 3, '#ff9a34'); P.rect(8, 3, 3, 2, '#ffd23f'); P.rect(10, 1, 2, 1, '#ff5a3a'); P.rect(9, 5, 2, 1, '#ff5a3a'); P.px(11, 3, '#fff3a8'); } }],
+  smspear: ['spear', { h: '#2a2040', h2: '#7a5ac8', a: '#d8c8ff', b: '#6a4ab8', g: '#1a1428', x: P => { P.rect(1, 3, 1, 3, '#4a2f94'); P.rect(5, 3, 1, 3, '#4a2f94'); P.px(3, 3, '#ff5a8a'); P.px(3, 4, '#ff5a8a'); P.px(0, 7, '#7a5ac8'); P.px(6, 7, '#7a5ac8'); } }],
+  wabook: ['book', { a: '#2f7ab8', b: '#8ad4ff', s: '#fff3a8', x: P => { P.rect(1, 7, 9, 3, '#7cc456'); P.ell(5.5, 6, 2.6, 2.6, '#ffd23f'); P.rect(1, 8, 9, 2, '#5aa83a'); P.px(5, 1, '#ffe14a'); P.px(2, 3, '#ffe14a'); P.px(8, 3, '#ffe14a'); P.px(1, 5, '#fff3a8'); P.px(9, 5, '#fff3a8'); } }],
+  // 傳說篇
+  L_start: ['sword', { a: '#c8b8a0', b: '#9a8a78', c: '#6a5a4a', bw: 3, L: 9, g: '#6b4423', h: '#3a2a1a', x: wx([[5, 6], [3, 9]], '#5a4a3a') }],
+  L_hero: ['sword', { a: '#fff', b: '#ffd8a0', c: '#ff9a4a', bw: 3, L: 12, gw: 7, g: '#c94c4c', h: '#2a2030', gem: '#8ae4ff', x: wx([[4, 4], [4, 7], [4, 10]], '#ff5a3a') }],
+  L_sword0: ['sword', { ...ST, bw: 3, L: 11, gw: 7, g: '#8a3a3a', h: '#2a2030' }],
+  L_sword1: ['sword', { a: '#d8fff0', b: '#5ad8b0', c: '#2a8a78', bw: 3, L: 12, g: '#2a3a4a', h: '#1a2430', gem: '#8affe0', x: wx([[4, 4], [4, 7], [4, 10]], '#fff') }],
+  L_bow0: ['bow', { a: '#5a3a1b', b: '#7a5a3a', t: 1, h: '#2a1a0d' }],
+  L_bow1: ['bow', { a: '#5ad8c8', b: '#d8fff8', t: 1, h: '#2a6a7a', s: '#bff', x: wx([[6, 3], [6, 12], [7, 2], [7, 13]], '#d8fff8') }],
+  L_staff0: ['staff', { h: '#6b4a2a', h2: '#4a2f1a', x: P => { P.ell(4.5, 3.5, 3, 3, '#6b4a2a'); P.ell(4.5, 3.5, 1.6, 1.6, '#8affa0'); } }],
+  L_staff1: ['staff', { h: '#2a2050', h2: '#8a7aff', x: P => { P.ell(4.5, 3.8, 3.6, 3.6, '#2a2050'); P.ell(4.5, 3.8, 2.6, 2.6, '#5a4ac8'); [[3, 2], [6, 3], [4, 5], [2, 4]].forEach(([x, y]) => P.px(x, y, '#ffe88a')); P.px(8, 0, '#ffe88a'); P.px(0, 1, '#ffe88a'); } }],
+  L_book0: ['book', { a: '#4a3a2a', b: '#7a5a3a', s: '#c9a23a', x: wx([[2, 4, 2, 1], [2, 6, 2, 1], [7, 3, 2, 5]], '#e8d8a8') }],
+  L_book1: ['book', { a: '#1a0f24', b: '#3a1a4a', s: '#c94c8a', x: P => { P.rect(7, 4, 3, 3, '#ff3a6a'); P.px(8, 5, '#1a0f24'); P.rect(2, 4, 2, 1, '#c94c8a'); P.rect(2, 7, 2, 1, '#c94c8a'); } }],
+  L_hammer0: ['hammer', { a: '#a8b0bc', b: '#7a8490', c: '#4a525e', h: '#4a3020', x: wx([[0, 2, 1, 2], [11, 2, 1, 2]], '#c9d1dc') }],
+  L_hammer1: ['hammer', { h: '#3a2a20', h2: '#ff9a34', x0: P => { P.rect(0, 0, 12, 7, '#5a4a40'); P.rect(0, 0, 12, 1, '#8a7a6a'); P.rect(2, 2, 1, 4, '#ff7a2a'); P.rect(5, 1, 1, 5, '#ffb43a'); P.rect(8, 2, 1, 3, '#ff7a2a'); P.px(10, 4, '#ffb43a'); } }],
+  L_boomerang0: ['boom', { a: '#c9d1dc', b: '#8a96a6', t: '#3a7bd5' }],
+  L_boomerang1: ['boom', { a: '#bff8ff', b: '#5ad0e8', c: '#fff', t: '#2a7a9a' }],
+  L_dual0: ['dual', { a: '#fff', b: '#b8c4d4', g: '#3a3a44', h: '#5a3a22' }],
+  L_dual1: ['dual', { a: '#c8a8ff', b: '#4a2f7a', g: '#1a1428', h: '#2a2040', x: wx([[1, 5], [6, 4]], '#ff5a8a') }],
+  L_spear0: ['spear', { h: '#4a3a30', a: '#fff', b: '#a8b4c4', g: '#5a6470' }],
+  L_spear1: ['spear', { h: '#e8dcc0', h2: '#b8a880', a: '#fff', b: '#f4ecd8', g: '#c94c4c', x: wx([[1, 4, 1, 2], [5, 4, 1, 2], [0, 5], [6, 5]], '#e8dcc0') }],
+  L_whip0: ['whip', { a: '#5a6470', b: '#c9d1dc', t: 1, h: '#2a2030', g: '#8a96a6', e: '#3a3a44' }],
+  L_whip1: ['whip', { a: '#2f6a2a', b: '#5aa83a', t: 1, h: '#3a1f2a', g: '#c94c8a', e: '#e0457a', x: wx([[3, 11], [6, 8], [8, 6], [10, 5]], '#c8f08a') }],
+  L_cannon0: ['cannon', { a: '#a88a6a', b: '#7a5a3a', c: '#4a3420', g: '#3a3a44', h: '#5a6470', e: '#8ae4ff' }],
+  L_cannon1: ['cannon', { a: '#8a9ab8', b: '#3a4a68', c: '#1f2a40', g: '#c94c4c', h: '#2a2030', e: '#ff5a3a', x: wx([[2, 4, 8, 1]], '#ff9a34') }],
+  L_talisman0: ['talis', { a: '#a8803a', b: '#e8d08a', r: '#4a2a1a' }],
+  L_talisman1: ['talis', { a: '#ffe14a', b: '#5a2f94', r: '#e8c8ff', x: wx([[1, 2], [6, 6], [1, 12]], '#ffe14a') }],
+  L_shield0: ['shield', { a: '#7a4e2d', b: '#b8824a', x: wx([[3, 2, 1, 8], [7, 2, 1, 8], [4, 5, 3, 2, '#c9d1dc']], '#8a5a2b') }],
+  L_shield1: ['shield', { a: '#c9d3df', b: '#4a6a9a', x: wx([[5, 2, 1, 9], [2, 5, 7, 1], [4, 4, 3, 3, '#ffd23f']], '#ffd23f') }]
+};
+// 衣櫃裡的武器外觀：[寬, 高, 畫法]（拿的位置在最下面）
+const SK_ART = {
+  broom: [9, 19, P => { P.rect(4, 0, 1, 12, '#a8703a'); P.rect(2, 11, 5, 1, '#e04f3f'); P.rect(1, 12, 7, 5, '#f2d35a'); [1, 3, 5, 7].forEach(x => P.rect(x, 13, 1, 6, '#c9a23a')); }],
+  pencil: [6, 19, P => { P.rect(2, 0, 1, 1, '#2b2b3a'); P.rect(1, 1, 3, 2, '#f7d8a8'); P.rect(0, 3, 5, 12, '#ffc42a'); P.rect(0, 3, 1, 12, '#ffe07a'); P.rect(4, 3, 1, 12, '#d99a1a'); P.rect(0, 15, 5, 1, '#c9d1dc'); P.rect(0, 16, 5, 3, '#ff8aa8'); }],
+  lolli: [11, 19, P => { P.rect(5, 9, 1, 10, '#fff'); P.ell(5.5, 5, 5, 5, '#ff7aa8'); P.ell(5.5, 5, 3.4, 3.4, '#fff'); P.ell(5.5, 5, 2, 2, '#ff7aa8'); P.px(5, 4, '#fff'); P.px(2, 2, '#ffd6e2'); }],
+  carrot: [8, 17, P => { P.rect(3, 0, 1, 4, '#4c9a3a'); P.rect(1, 1, 1, 3, '#6abe30'); P.rect(5, 1, 1, 3, '#6abe30'); P.rect(1, 4, 5, 4, '#ff8a24'); P.rect(2, 8, 4, 4, '#ff8a24'); P.rect(2, 12, 3, 3, '#f07a14'); P.rect(3, 15, 1, 2, '#e06a0a'); P.rect(1, 6, 2, 1, '#c85a0a'); P.rect(4, 9, 2, 1, '#c85a0a'); }],
+  umbrella: [13, 19, P => { P.rect(6, 7, 1, 10, '#7a4e2d'); P.rect(6, 17, 3, 1, '#7a4e2d'); P.px(8, 16, '#7a4e2d'); P.rect(6, 0, 1, 1, '#ffd23f'); P.rect(4, 1, 5, 1, '#3a7bd5'); P.rect(2, 2, 9, 2, '#3a7bd5'); P.rect(1, 4, 11, 2, '#3a7bd5'); P.rect(0, 6, 13, 1, '#3a7bd5'); P.rect(5, 1, 3, 6, '#fff'); P.rect(1, 7, 1, 1, '#2f5fa8'); P.rect(11, 7, 1, 1, '#2f5fa8'); }],
+  bread: [7, 18, P => { P.rect(1, 1, 5, 16, '#d8954a'); P.rect(2, 0, 3, 18, '#d8954a'); P.rect(1, 2, 1, 14, '#f0b870'); [3, 7, 11, 15].forEach(y => { P.rect(2, y, 3, 1, '#ffe8c0'); P.px(4, y - 1, '#ffe8c0'); }); }],
+  pan: [11, 19, P => { P.rect(5, 9, 2, 9, '#7a4e2d'); P.rect(5, 17, 2, 1, '#3a2a1a'); P.ell(5.5, 5, 5.2, 5, '#3a3a48'); P.ell(5.5, 5, 4, 3.8, '#5a5a6c'); P.ell(5.5, 5, 2.6, 2.3, '#fff'); P.ell(5.5, 5, 1.2, 1.1, '#ffc42a'); }],
+  fish: [8, 19, P => { P.rect(2, 1, 4, 12, '#5a9ad0'); P.rect(1, 3, 6, 8, '#5a9ad0'); P.rect(1, 4, 2, 7, '#d8ecf8'); P.px(5, 3, '#1a1020'); P.rect(3, 13, 2, 2, '#4a82b8'); P.rect(1, 15, 6, 2, '#4a82b8'); P.rect(1, 17, 2, 1, '#4a82b8'); P.rect(5, 17, 2, 1, '#4a82b8'); P.px(6, 6, '#8ac8f0'); P.px(6, 9, '#8ac8f0'); }],
+  cactus: [11, 18, P => { P.rect(4, 0, 3, 13, '#4fa84a'); P.rect(0, 4, 2, 4, '#4fa84a'); P.rect(0, 7, 5, 2, '#4fa84a'); P.rect(9, 2, 2, 5, '#4fa84a'); P.rect(6, 6, 5, 2, '#4fa84a'); [[5, 2], [4, 5], [6, 9], [1, 5], [9, 4]].forEach(([x, y]) => P.px(x, y, '#d8f0a8')); P.rect(4, 0, 3, 1, '#ff7aa8'); P.rect(2, 13, 7, 2, '#c9784a'); P.rect(3, 15, 5, 3, '#b8643a'); }],
+  mic: [8, 18, P => { P.ell(4, 3.5, 3.5, 3.5, '#c9d1dc'); [[2, 2], [4, 2], [3, 4], [5, 4], [2, 5]].forEach(([x, y]) => P.px(x, y, '#7a8898')); P.rect(1, 6, 6, 2, '#ffd23f'); P.rect(2, 8, 4, 9, '#2b2b3a'); P.rect(2, 8, 1, 9, '#53536a'); P.px(4, 10, '#e04f3f'); }],
+  guitar: [10, 19, P => { P.rect(4, 0, 2, 10, '#5a3a22'); P.rect(3, 0, 4, 2, '#3a2a1a'); P.px(2, 1, '#ffd23f'); P.px(7, 1, '#ffd23f'); P.ell(5, 11, 3.6, 2.6, '#e07a34'); P.ell(5, 15, 4.6, 3.6, '#e07a34'); P.ell(5, 13.5, 1.5, 1.5, '#3a2a1a'); P.rect(4, 2, 1, 14, '#f4f4f4'); P.rect(3, 16, 4, 1, '#5a3a22'); }],
+  keyb: [9, 19, P => { P.rect(0, 0, 9, 17, '#3a3a4a'); P.rect(0, 0, 1, 17, '#6a6a80'); const C = ['#ffb3a8', '#ffe08a', '#b8ef90', '#a9d8ff', '#d8b8ff']; for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) P.rect(1 + x * 3 - (x ? 1 : 0) + (x === 2 ? 0 : 0), 1 + y * 3, 2, 2, C[(x + y) % 5]); P.rect(4, 17, 1, 2, '#1a1a24'); }],
+  leaf: [10, 18, P => { P.rect(4, 9, 1, 9, '#3f8f3a'); [[4, 0, 2, 2], [2, 2, 6, 2], [1, 4, 8, 4], [2, 8, 6, 2]].forEach(([x, y, w, h]) => P.rect(x, y, w, h, '#6abe30')); P.rect(4, 2, 1, 8, '#b8ef90'); P.px(3, 5, '#b8ef90'); P.px(6, 4, '#b8ef90'); }],
+  rainbow: [9, 18, P => WB.sword({ a: '#fff', b: '#fff', c: '#fff', bw: 3, L: 12, gw: 7, g: '#ffd23f', h: '#3a5fb0', x: Q => ['#ff5a5a', '#ff9a34', '#ffe14a', '#6abe30', '#5aa7e0', '#9b6ad8'].forEach((c, i) => Q.rect(4, 1 + i * 2, 2, 2, c)) }, P)],
+  crystal: [11, 19, P => { P.rect(4, 0, 3, 12, '#bff4ff'); P.rect(4, 1, 1, 11, '#fff'); P.rect(6, 2, 1, 10, '#5ac8f0'); P.rect(2, 5, 2, 7, '#8ae4ff'); P.rect(7, 4, 2, 8, '#8ae4ff'); P.px(2, 4, '#fff'); P.px(8, 3, '#fff'); P.rect(1, 12, 9, 2, '#5a4ac8'); P.rect(4, 14, 3, 4, '#2a2050'); P.px(5, 13, '#ffe14a'); P.rect(4, 18, 3, 1, '#5a4ac8'); }],
+  ice: [11, 19, P => { P.rect(3, 1, 5, 11, '#8ad0ff'); P.rect(3, 1, 1, 11, '#e8faff'); P.rect(4, 0, 3, 1, '#e8faff'); P.rect(7, 3, 1, 9, '#4a9ae0'); P.px(2, 4, '#d8f4ff'); P.px(8, 6, '#d8f4ff'); P.px(2, 9, '#d8f4ff'); P.rect(5, 3, 1, 7, '#fff'); P.px(4, 5, '#fff'); P.px(6, 7, '#fff'); P.rect(1, 12, 9, 2, '#2f5fa8'); P.rect(4, 14, 3, 5, '#1f3a68'); }],
+  flame: [11, 19, P => { P.rect(3, 2, 5, 10, '#ff7a2a'); P.rect(4, 1, 3, 11, '#ffb43a'); P.rect(5, 3, 1, 9, '#fff3a8'); P.px(4, 0, '#ff7a2a'); P.px(7, 1, '#ff5a3a'); P.px(2, 4, '#ff5a3a'); P.px(8, 5, '#ff5a3a'); P.px(2, 8, '#ff7a2a'); P.px(8, 9, '#ff7a2a'); P.rect(1, 12, 9, 2, '#8a2a20'); P.px(5, 12, '#ffd23f'); P.rect(4, 14, 3, 5, '#3a1a1a'); }],
+  // 解鎖才有
+  trophy: [11, 18, P => { P.rect(2, 0, 7, 7, '#ffd23f'); P.rect(2, 0, 2, 7, '#fff3a8'); P.rect(0, 1, 2, 4, '#e0a83a'); P.rect(9, 1, 2, 4, '#e0a83a'); P.rect(3, 7, 5, 1, '#e0a83a'); P.rect(5, 8, 1, 8, '#c98a1a'); P.rect(3, 16, 5, 2, '#7a4e2d'); P.px(5, 3, '#e04f3f'); }],
+  shadow: [11, 19, P => { P.rect(3, 1, 5, 11, '#2a1540'); P.rect(3, 1, 1, 11, '#9a5af0'); P.rect(4, 0, 3, 1, '#9a5af0'); P.px(5, 3, '#ff3a6a'); P.px(5, 6, '#ff3a6a'); P.px(5, 9, '#ff3a6a'); P.px(2, 3, '#6a3ab8'); P.px(8, 5, '#6a3ab8'); P.px(1, 7, '#6a3ab8'); P.rect(1, 12, 9, 2, '#6a3ab8'); P.px(1, 11, '#9a5af0'); P.px(9, 11, '#9a5af0'); P.rect(4, 14, 3, 5, '#14081f'); }],
+  // 節日限定
+  f_teacher: [6, 18, P => { P.rect(1, 0, 4, 12, '#fff'); P.rect(1, 0, 1, 12, '#ffffff'); P.rect(4, 1, 1, 11, '#d8dce4'); P.rect(0, 11, 6, 7, '#5aa7e0'); P.rect(0, 11, 6, 1, '#2f5fa8'); P.rect(2, 13, 2, 2, '#ffe14a'); }],
+  f_moon: [11, 19, P => { P.rect(5, 9, 1, 10, '#8a9cff'); P.ell(5.5, 4.8, 5, 4.8, '#ffe88a'); P.g.globalCompositeOperation = 'destination-out'; P.ell(8, 3.8, 4, 3.8, '#000'); P.g.globalCompositeOperation = 'source-over'; P.px(8, 3, '#fff'); P.px(9, 6, '#fff3b0'); P.rect(4, 9, 3, 1, '#fff'); }],
+  f_halloween: [11, 18, P => { P.rect(5, 0, 1, 18, '#5a3a22'); P.ell(5.5, 6.5, 5, 4.5, '#f08a24'); P.rect(5, 1, 2, 2, '#2f7a2a'); P.rect(2, 5, 2, 2, '#ffe14a'); P.rect(7, 5, 2, 2, '#ffe14a'); P.rect(3, 8, 5, 1, '#ffe14a'); P.px(4, 9, '#ffe14a'); P.px(6, 9, '#ffe14a'); }],
+  f_xmas: [11, 19, P => { P.rect(5, 14, 1, 5, '#7a4e2d'); [[4, 2, 3], [3, 4, 5], [2, 7, 7], [1, 10, 9]].forEach(([x, y, w]) => P.rect(x, y, w, 3, '#2f9a3a')); P.rect(0, 13, 11, 1, '#237a2e'); P.rect(5, 0, 1, 2, '#ffe14a'); P.rect(4, 1, 3, 1, '#ffe14a'); [[4, 5, '#e04f3f'], [7, 8, '#5aa7e0'], [3, 9, '#ffd23f'], [8, 12, '#e04f3f'], [2, 12, '#ff7aa8']].forEach(([x, y, c]) => P.px(x, y, c)); }],
+  f_newyear: [11, 19, P => { P.rect(5, 8, 1, 11, '#8a8f9a'); P.rect(5, 0, 1, 9, '#fff3a8'); P.rect(1, 4, 9, 1, '#fff3a8'); [[2, 1], [8, 1], [2, 7], [8, 7]].forEach(([x, y]) => P.px(x, y, '#ffb43a')); [[3, 2], [7, 2], [3, 6], [7, 6]].forEach(([x, y]) => P.px(x, y, '#ffe14a')); P.rect(4, 3, 3, 3, '#fff'); [[0, 0, '#ff7aa8'], [10, 2, '#5aa7e0'], [0, 8, '#6abe30']].forEach(([x, y, c]) => P.px(x, y, c)); }],
+  f_spring: [9, 18, P => { P.rect(0, 0, 9, 13, '#e04f3f'); P.rect(0, 0, 1, 13, '#ff7a6a'); P.rect(0, 0, 9, 4, '#c93a2a'); P.rect(1, 4, 7, 1, '#ffd23f'); P.rect(3, 6, 3, 5, '#ffd23f'); P.rect(4, 7, 1, 3, '#c93a2a'); P.rect(4, 13, 1, 5, '#ffd23f'); }],
+  f_lantern: [11, 19, P => { P.rect(5, 0, 1, 3, '#7a4e2d'); P.rect(9, 0, 1, 19, '#8a5a2b'); P.rect(5, 0, 5, 1, '#8a5a2b'); P.rect(3, 3, 1, 3, '#fff'); P.rect(6, 3, 1, 3, '#fff'); P.ell(5, 9, 4.2, 3.6, '#fff'); P.px(3, 8, '#e04f3f'); P.px(6, 8, '#e04f3f'); P.px(4, 10, '#ff9ab8'); P.rect(2, 13, 6, 1, '#ffd23f'); P.rect(4, 14, 1, 3, '#e04f3f'); }],
+  f_children: [11, 19, P => { P.rect(5, 5, 1, 14, '#a8703a'); P.rect(5, 0, 3, 5, '#e04f3f'); P.rect(6, 5, 5, 3, '#ffd23f'); P.rect(3, 6, 3, 5, '#6abe30'); P.rect(0, 3, 5, 3, '#5aa7e0'); P.rect(5, 5, 1, 1, '#fff'); }],
+  f_mother: [11, 18, P => { [[1, 2], [4, 0], [7, 2]].forEach(([x, y]) => { P.rect(x, y, 3, 3, '#ff7aa8'); P.px(x + 1, y + 1, '#ffd6e2'); P.px(x, y + 2, '#e0457a'); }); P.rect(2, 5, 1, 4, '#4c9a3a'); P.rect(5, 3, 1, 6, '#4c9a3a'); P.rect(8, 5, 1, 4, '#4c9a3a'); P.rect(1, 8, 9, 3, '#fff3d8'); P.rect(2, 11, 7, 3, '#ffe8b8'); P.rect(4, 14, 3, 4, '#ffd98a'); P.rect(3, 11, 5, 1, '#e04f3f'); }],
+  f_dragon: [7, 19, P => { P.rect(3, 0, 1, 12, '#a8703a'); P.rect(2, 0, 3, 1, '#a8703a'); P.rect(1, 11, 5, 7, '#c98a4e'); P.rect(1, 11, 1, 7, '#e8b878'); P.rect(2, 18, 3, 1, '#c98a4e'); P.rect(1, 13, 5, 1, '#e04f3f'); P.rect(1, 15, 5, 1, '#ffd23f'); }]
+};
+function weaponArt(id) {
+  let A = WART[id];
+  if (!A) { const W0 = WEAPONS[id] || {}, a = 'L_' + W0.kind + ((W0.atk || 0) >= 11 ? 1 : 0); if (!WART[a]) return weaponSprite(W0.kind || 'sword'); id = a; A = WART[a]; }   // 撿到的詞綴武器
+  const k = 'wart_' + id; if (SPR[k]) return SPR[k]; const [w, h] = WSIZE[A[0]];
+  return SPR[k] = outlined(mk(w, h, P => WB[A[0]](A[1], P)));
+}
+function skinArt(id) { const k = 'wskin_' + id; if (SPR[k]) return SPR[k]; const A = SK_ART[id]; return SPR[k] = outlined(mk(A[0], A[1], A[2])); }
+// 手上看起來拿的是什麼：外觀（衣櫃）→ 自己有的武器樣子（@武器）→ 武器本來的樣子
+function heldArt(p = me) {
+  const v = ((p.club || {}).wear || {}).weap; if (v && v[0] === '@' && WEAPONS[v.slice(1)]) return weaponArt(v.slice(1));
+  return v && SK_ART[v] ? skinArt(v) : weaponArt(p.eq);
+}
+// ---------- 衣櫃 ----------
+const SKINS = [null,
+  { id: 'broom', n: '魔法掃把', price: 400 }, { id: 'pencil', n: '大鉛筆', price: 500 }, { id: 'carrot', n: '紅蘿蔔', price: 700 }, { id: 'leaf', n: '大葉子', price: 800 }, { id: 'lolli', n: '棒棒糖', price: 900 },
+  { id: 'umbrella', n: '小雨傘', price: 1200 }, { id: 'bread', n: '法國麵包', price: 1300 }, { id: 'pan', n: '煎蛋平底鍋', price: 1500 }, { id: 'fish', n: '一條魚', price: 1800 }, { id: 'cactus', n: '仙人掌盆栽', price: 2000 },
+  { id: 'mic', n: '麥克風', price: 2500 }, { id: 'keyb', n: '彩色鍵盤', price: 3000 }, { id: 'guitar', n: '木吉他', price: 4000 }, { id: 'rainbow', n: '彩虹劍', price: 6000 }, { id: 'ice', n: '冰霜巨劍', price: 9000 }, { id: 'flame', n: '烈焰巨劍', price: 9000 }, { id: 'crystal', n: '水晶聖劍', price: 12000 },
+  { id: 'trophy', n: '冠軍獎盃', lock: '挑戰塔爬到第 20 層', ok: p => ((p.tw || {}).best || 0) >= 20 },
+  { id: 'shadow', n: '禁忌黑劍', lock: '打倒 3 隻禁忌怪物', ok: p => ((p.stat || {}).forbids || 0) >= 3 }
+];
+const FEST_SKIN = { teacher: '粉筆筒', moon: '弦月杖', halloween: '南瓜燈', xmas: '小聖誕樹', newyear: '仙女棒', spring: '大紅包', lantern: '兔子燈籠', children: '紙風車', mother: '康乃馨花束', dragon: '龍舟槳' };
+Object.entries(FEST_SKIN).forEach(([f, n]) => SKINS.push({ id: 'f_' + f, n, price: 800, fest: f }));
+WEARS.weap = SKINS; WEARN.weap = '武器';
+const wearSet0 = wearSet;
+wearSet = function (id) {   // 自己有的武器，也可以拿來當外觀（@武器）
+  if (WTAB !== 'weap' || String(id)[0] !== '@') return wearSet0(id);
+  if (!me.weapons.includes(id.slice(1))) return; const w = club().wear; w.weap = w.weap === id ? '' : id; clubSave(); SFX.go(); openWear();
+};
+const putArt = (c, im, max = 3) => { const g = c.getContext('2d'), s = Math.max(1, Math.min(max, Math.floor(Math.min((c.width - 2) / im.width, (c.height - 2) / im.height)))); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(im, Math.round((c.width - im.width * s) / 2), Math.round((c.height - im.height * s) / 2), im.width * s, im.height * s); };
+// 手的位置：武器底部對齊握把
+function drawHeld(g, F, hx, hy, face, s = 1) {   // hx,hy：人物左上角（沒有帽子的原始位置）
+  const w = heldArt(), dy = hy + (18 - w.height) * s; const im = face > 0 ? w : flipC(w);
+  g.drawImage(im, face > 0 ? hx + 10 * s - Math.max(0, w.width - 11) * s * .5 : hx + 4 * s - w.width * s + Math.max(0, w.width - 11) * s * .5, dy, w.width * s, w.height * s);
+}
+
+// 戰鬥畫面、造型預覽：人物和手上的武器畫在一起
+function heroWithWeapon(s = 4) {
+  const F = heroSprites(lookCode()), im = F.stand.r, ox = F.ox || 0, oy = F.oy || 0, w = heldArt(), up = Math.max(0, w.height - 18 - oy);
+  const c = mkCanvas((Math.max(im.width, ox + 10 + w.width) + 1) * s, (im.height + up) * s), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(im, 0, up * s, im.width * s, im.height * s); drawHeld(g, F, ox * s, (oy + up) * s, 1, s); return c;
+}
+openWear = function (tab) {
+  if (!me || B.st || UI.busy) return; if (tab) WTAB = tab; ensureExtra(me); wearUnlock();
+  const w = club().wear, L = WEARS[WTAB], sale = saleNow() && (!saleNow().kind || saleNow().kind === 'all'), isW = WTAB === 'weap';
+  const cell = i => { const x = L[i], own = wearOwn(WTAB, x), on = w[WTAB] === x.id, lk = wearLock(x), p = x.price ? wearPrice(x) : 0;
+    return `<div class="wearc ${on ? 'on' : ''}"><canvas data-w="${i}" width="80" height="72"></canvas><b>${x.n}</b>${own ? `<button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${x.id}')">${on ? '脫下' : isW ? '換上' : '穿上'}</button>` : lk ? `<small>🔒 ${lk}</small>` : `<button class="pbtn small" ${me.gold < p ? 'disabled' : ''} onclick="wearBuy('${x.id}',${p})">🪙 ${p < x.price ? `<s style="opacity:.6">${x.price}</s> ` : ''}${p}</button>`}</div>`; };
+  const all = L.map((x, i) => i).filter(i => L[i]), nor = all.filter(i => !L[i].fest), fes = all.filter(i => L[i].fest).sort((a, b) => (festOn(L[b].fest) - festOn(L[a].fest)) || (wearOwn(WTAB, L[b]) - wearOwn(WTAB, L[a])));
+  const got = Object.keys(WEARS).reduce((n, k) => n + WEARS[k].filter(x => x && wearOwn(k, x)).length, 0), tot = Object.keys(WEARS).reduce((n, k) => n + WEARS[k].filter(Boolean).length, 0);
+  const blk = (t, h) => h ? `<div class="wearh">${t}</div><div class="weargrid">${h}</div>` : '', C = L2 => L2.map(cell).join('');
+  const mine = isW ? me.weapons.filter(id => WEAPONS[id]).map(id => { const v = '@' + id, on = w.weap === v; return `<div class="wearc ${on ? 'on' : ''}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${typeof wName === 'function' ? wName(id) : WEAPONS[id].n}</b><button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${v}')">${on ? '脫下' : '換上'}</button></div>`; }).join('') : '';
+  openModal(`<div class="mtitle">👕 造型衣櫃 <span style="font-size:18px">🪙 ${me.gold}</span><span style="font-size:15px;opacity:.75">收集 ${got} / ${tot}</span><button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
+    ${sale ? saleBar('c') : ''}<div class="wearbox"><div class="wearme"><canvas id="wearCv" width="190" height="210"></canvas><b>${esc(me.name)}</b><small>${isW ? '只換手上的樣子，攻擊力和打法照「背包」裝備的武器' : '造型只改外觀，不會影響強弱'}</small></div>
+    <div style="flex:1;min-width:0" id="wgrid"><div class="weartabs">${['hat', 'cloth', 'cape', 'aura', 'weap'].map(k => `<button class="pbtn small ${k === WTAB ? 'green' : 'gray'}" onclick="openWear('${k}')">${WEARN[k]}</button>`).join('')}</div>${blk('🎉 節日限定（現在拿得到！）', C(fes.filter(i => festOn(L[i].fest))))}${blk('平常就能買', C(nor))}${blk('拿自己的武器當外觀（免費）', mine)}${blk('🎉 其他節日限定', C(fes.filter(i => !festOn(L[i].fest))))}</div></div>`);
+  const MUL = { hat: 10, cape: 1000, cloth: 100000 };
+  document.querySelectorAll('[data-w]').forEach(c => { const g = c.getContext('2d'), i = +c.dataset.w; if (isW) return putArt(c, skinArt(L[i].id)); g.imageSmoothingEnabled = false; const im = heroSprites(MUL[WTAB] ? (me.look | 0) + i * MUL[WTAB] : lookCode()).stand.r; g.drawImage(im, 40 - im.width * 1.5, 70 - im.height * 3, im.width * 3, im.height * 3); if (WTAB === 'aura') drawAura(g, 40, 38, .4, L[i].id, 2.4); });
+  document.querySelectorAll('[data-wa]').forEach(c => putArt(c, weaponArt(c.dataset.wa)));
+  const cv = $('wearCv'), t0 = performance.now(), Z = 6; const loop = t => { if (!cv.isConnected) return; const g = cv.getContext('2d'), s = (t - t0) / 1000; g.imageSmoothingEnabled = false; g.clearRect(0, 0, 190, 210); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(38, 192, 96, 8); const F = heroSprites(lookCode()), f = s % 4 < 2 ? 'stand' : Math.floor(s * 5) % 2 ? 'walk1' : 'walk2', im = F[f].r, x = 86 - im.width * Z / 2, y = 198 - im.height * Z; g.drawImage(im, x, y, im.width * Z, im.height * Z); drawHeld(g, F, x + (F.ox || 0) * Z, y + (F.oy || 0) * Z, 1, Z); drawAura(g, 88, 138, s, club().wear.aura, 5); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+};
+// 節日市集：多一格限定武器外觀
+{ const old = festShop; festShop = function (f) { old(f); paintArts(); const box = $('modal').querySelector('.px'), gs = box && box.querySelectorAll('.weargrid'), G = gs && gs[gs.length - 1], x = SKINS.find(q => q && q.fest === f.id); if (!G || !x) return;
+  const own = wearOwn('weap', x), lk = wearLock(x), p = wearPrice(x); G.insertAdjacentHTML('afterbegin', `<div class="wearc ${own ? 'on' : ''}"><canvas id="fskCv" width="80" height="72"></canvas><b>${x.n}</b>${own ? '<small>✅ 已擁有</small>' : lk ? `<small>${lk}</small>` : `<button class="pbtn small" ${me.gold < p ? 'disabled' : ''} onclick="festWear('weap','${x.id}',${p})">🪙 ${p}</button>`}</div>`); putArt($('fskCv'), skinArt(x.id)); }; }
+
+// =====================================================================
+//  介面整齊化：同一列等高、按鈕貼齊下緣、格子填滿寬度、小字放大；背包分頁、固定大小
+// =====================================================================
+let BAGTAB = 'w';
+const wCanvas = id => `<canvas class="wart" data-wart="${id}" width="56" height="60"></canvas>`;
+const paintArts = () => document.querySelectorAll('#modal canvas[data-wart]').forEach(c => { if (!c._ok) { c._ok = 1; putArt(c, weaponArt(c.dataset.wart)); } });
+openBag = function (tab) {
+  if (!me || B.st || UI.busy) return; if (tab) BAGTAB = tab;
+  const T = [['w', '武器', me.weapons.length], ['i', '道具', Object.values(me.items).filter(n => n > 0).length]];
+  const weap = () => me.weapons.map(id => { const w = WEAPONS[id], K = KIND[w.kind], on = id === me.eq; return `<div class="icard iwc ${on ? 'eq' : ''}"><div class="wtop">${wCanvas(id)}<div><div class="in">${typeof wName === 'function' ? wName(id) : w.n}${me.wlv[id] ? ` <span style="color:#b47d26">+${me.wlv[id]}</span>` : ''}</div><div class="wk">${K.icon} ${K.n}　攻擊 ${wAtk(id)}</div></div></div>
+      <div class="id">${K.how}<br>擅長打：${K.good}${w.perk && typeof FEST_PERK !== 'undefined' && FEST_PERK[w.perk] ? `<br><b style="color:#b4532a">節日加成：${FEST_PERK[w.perk]}</b>` : ''}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}${w.mods && w.mods.length ? `<br>詞綴：${w.mods.map(m => AFFIX[m][0] + '（' + AFFIX[m][1] + '）').join('、')}` : ''}</div>
+      <div class="cbtn">${on ? '<button class="pbtn small gray" disabled>✅ 使用中</button>' : `<button class="pbtn small" onclick="equip('${id}')">裝備</button>${w.inst ? `<button class="pbtn small gray" onclick="salvage('${id}')">分解</button>` : ''}`}</div></div>`; }).join('');
+  const item = () => Object.keys(ITEMS).filter(k => me.items[k] || buffLeft(k)).map(k => { const n = me.items[k] || 0, use = n && (k === 'potion' || k === 'meal') ? `useOutside('${k}')` : n && ITEMS[k].buff ? `useBuff('${k}')` : ''; return `<div class="icard"><div class="in">${ITEMS[k].icon} ${ITEMS[k].n} ×${n}</div><div class="id">${ITEMS[k].desc}</div><div class="cbtn">${use ? `<button class="pbtn small green" onclick="${use}">使用</button>` : buffLeft(k) ? '' : '<button class="pbtn small gray" disabled>戰鬥中使用</button>'}</div>${buffLeft(k) ? `<b>生效中：還有 ${buffLeft(k)} 場</b>` : ''}</div>`; }).join('') || '<b style="padding:20px">還沒有道具，可以到藥草屋買！</b>';
+  openModal(`<div class="mtitle">🎒 背包 <button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
+    <div class="bagtop"><b>${esc(me.name)}</b><span>Lv${me.lv}</span><span>HP ${me.hp}/${maxHp(me)}</span><span>攻擊力 ${wAtk(me.eq) + me.lv - 1}</span><span>🪙 ${me.gold}</span><i></i><button class="pbtn small" onclick="openWear()">👕 造型衣櫃</button><button class="pbtn small" onclick="openGallery()">🖼️ 我的作品${me.art && me.art.length ? `（${me.art.length}）` : ''}</button>${!(world.A && world.A.home) ? '<button class="pbtn small blue" onclick="scrollHome()">📜 回村卷軸</button>' : ''}</div>
+    <div class="weartabs">${T.map(([k, t, n]) => `<button class="pbtn small ${k === BAGTAB ? 'green' : 'gray'}" onclick="openBag('${k}')">${t}（${n}）</button>`).join('')}</div>
+    <div class="grid2 mfix">${BAGTAB === 'w' ? weap() : item()}</div>`);
+  paintArts();
+};
+{ const st = document.createElement('style'); st.textContent = `
+#modal .px:has(.grid2,.weargrid,.petgrid,.dexgrid){width:min(980px,96vw);max-width:min(980px,96vw)}
+.grid2{grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(216px,1fr));align-items:stretch}.mfix{align-content:start}
+.grid2 .icard,.icard.iwc{height:auto!important;min-height:186px;box-sizing:border-box}.artcard{height:204px}
+.tdash{min-height:min(860px,94vh);box-sizing:border-box}.tdash table.t th{white-space:nowrap}.tdash td .pbtn.small{height:34px;box-sizing:border-box;padding-top:0;padding-bottom:0}.tdash .pbtn:has(+#mSend){height:50px;font-size:18px}
+.icard .cbtn,.icard>.pbtn,.icard .shop2,.icard>b:last-child{margin-top:auto}.icard .cbtn{display:flex;gap:6px}.icard .cbtn .pbtn{flex:1;min-width:0}.icard>.pbtn{width:100%!important}.icard .id{padding-bottom:4px;line-height:1.5}
+.icard>.ownb{display:block;box-sizing:border-box;text-align:center;font-weight:900;font-size:14px;line-height:22px;border:3px solid #6aa84a;background:#eafbdc;padding:4px 6px}
+.wtop{display:flex;gap:8px;align-items:center}.wtop>div{min-width:0}.wart{flex:none;width:56px;height:60px;background:#cfe8f7;border:3px solid var(--ink);box-sizing:border-box;image-rendering:pixelated}.wk{font-size:14px;font-weight:800;color:#7a4e2d;margin-top:2px}
+#modal .px:has(.bagtop){height:min(720px,92vh);box-sizing:border-box}
+.bagtop{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-weight:900;margin-bottom:10px}.bagtop i{flex:1}
+.weartabs{display:flex;gap:8px;margin-bottom:10px}.weartabs .pbtn{flex:1;max-width:130px;padding-left:4px;padding-right:4px}
+.weargrid,.petgrid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}.wearc{width:auto}.wearc .pbtn{margin-top:auto;width:100%;box-sizing:border-box}.wearc small{margin-top:auto;margin-bottom:auto}
+.wearme{position:sticky;top:46px;align-self:flex-start}
+.setcol{display:grid!important;grid-template-columns:1fr 1fr;gap:12px!important;align-items:stretch!important}.setcol .pbtn{width:auto;text-align:center}.setcol>div{grid-column:1/-1;text-align:center}
+#whud>div:last-child{display:flex;flex-direction:column;align-items:stretch}#whud .quest{max-width:none}
+#whud .stat{min-width:calc(var(--u)*76)}#whud .bar{height:calc(var(--u)*4.8)}#whud .bar span{font-size:calc(var(--u)*3.8);line-height:1;font-weight:900}#hArea{font-size:calc(var(--u)*4)!important}
+.bdg{font-size:calc(var(--u)*3.8)}
+.binfo{width:206px;box-sizing:border-box;align-items:stretch;text-align:center;gap:4px}.binfo .nm{font-size:16px;overflow:hidden;text-overflow:ellipsis}.binfo .bar{width:auto;height:19px;box-sizing:border-box}.binfo .bar.en{height:17px}.binfo .bar span{font-size:12px;font-weight:900}.binfo .bar.en span{font-size:11px;font-weight:900}.binfo .traits{justify-content:center}
+.petbar span,.bcard .bar span,.bar.exp.petbar span{font-size:12px}#modal .bar{height:18px;flex:none}#modal .bar span{font-size:12px;font-weight:900}
+#screen .px:not(.tdash) .pbtn:not(.small):not(.big){min-height:54px}
+.jpair{align-items:center}.jcard{min-height:240px}
+.wmleg{color:#5a3a22;font-weight:800;font-size:14px}
+`; document.head.appendChild(st); }
 // ---------- 開始 ----------
 fitStage();
 (window.BOOT || showTitle)();
