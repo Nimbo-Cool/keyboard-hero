@@ -5169,7 +5169,8 @@ function applyLegacy(p, prev) {
   p.legacyMsg = [['fairy', `歡迎回來！我記得你，你已經冒險過 ${tried} 個學期了！`],
     ['fairy', `你打倒過 ${done} 個大魔王${legend ? `，還拿過 ${legend} 次傳說之劍` : ''}。這是給你的傳承獎勵！`],
     [null, `獲得：🪙 ${gold} 金幣、🧪 補血藥水${legend ? '、🍱 勇者便當' : ''}、稱號「${title}」`],
-    ['fairy', '不過等級和武器要重新開始喔，新的冒險、新的挑戰！']];
+    ['fairy', '等級、金幣、道具和武器要重新開始，新的冒險、新的挑戰！'],
+    ['fairy', '別擔心，寵物、衣櫃、作品、成就都跟你一起來了！以前拿過的武器，可以到「衣櫃」免費拿來當外觀。想回憶以前的冒險，就打開「圖鑑」裡的「紀念冊」！']];
 }
 
 // =====================================================================
@@ -20687,6 +20688,7 @@ function showCreate(cls, seat, name) {
       const prev = old.length ? old.map(legacyOfProfile) : null;
       me = newProfile(pickGrade, pickSem, cls, seat, $('cName').value.trim() || '勇者', look);
       if (prev) applyLegacy(me, prev);
+      const same = Object.values(profiles).filter(p => !p.demo && p.seat === seat && p.name === nm && p.id !== me.id); if (same.length) carryLocal(me, same);
       saveMe(); startGame();
     };
     $('cGo').onclick = go; UI.enter = go;
@@ -20994,7 +20996,7 @@ function openGallery(focus) {
   me.art = artTidy(me.art);
   const list = me.art.slice().reverse();
   openModal(`<div class="mtitle">🖼️ 我的作品 <button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
-    ${list.length ? `<div style="font-weight:800;margin-bottom:8px">在小畫家畫好、按「完成作品」的圖都會放在這裡。點一張可以看大圖、下載或列印。<br><small>自由創作最多 ${ART_FREE_MAX} 張（現在 ${artFreeN()} 張），滿了要先刪掉才能再畫；節慶村每個節日一年一張；同一關重畫會換成新的。</small></div>
+    ${list.length ? `<div style="font-weight:800;margin-bottom:8px">在小畫家畫好、按「完成作品」的圖都會放在這裡。點一張可以看大圖、下載或列印。<br><small>自由創作每學期留 ${ART_FREE_MAX} 張（這學期 ${artFreeN()} 張），要先刪掉才能再畫，以前學期的會一直留著；節慶村每個節日一年一張；同一關重畫會換成新的。</small></div>
     <div class="artgrid">${list.map(a => `<button class="artcard" onclick="artView('${a.id}')"><canvas data-art="${a.id}"></canvas><b>${esc(a.t)}</b><small>${artDate(a.at)}${artTo(a) ? `・送給${artTo(a)}` : ''}</small></button>`).join('')}</div>`
       : '<div style="font-weight:800;padding:20px 0">還沒有作品喔！去畫室用小畫家畫一張吧～</div>'}`);
   document.querySelectorAll('canvas[data-art]').forEach(cv => { const a = me.art.find(x => x.id === cv.dataset.art); if (a) artDraw(cv, a, 6); });
@@ -21674,11 +21676,13 @@ function festWear(k, id, seen) {
 (() => { const st = document.createElement('style'); st.textContent = '.wearh{font-weight:900;font-size:18px;margin:10px 0 6px}.petlock{opacity:.8}@keyframes idleM{0%,100%{transform:scale(1,1)}50%{transform:scale(1.015,.97)}}.bmon,.bhero{animation:idleM 1.7s ease-in-out infinite;transform-origin:50% 100%}.bhero{animation-delay:-.6s}'; document.head.appendChild(st); })();
 
 // =====================================================================
-//  作品數量：節慶村每個節日「一年一張」、自由創作最多 3 張；滿了要先刪掉才能再畫
+//  作品數量：節慶村每個節日「一年一張」、自由創作每學期 1 張；滿了要先刪掉才能再畫
 //  ‧已經超過數量的舊作品不會被刪，只是刪到低於上限之前不能再畫新的
 //  ‧節慶村作品刪掉以後，小畫家／郵差的對話回到「還沒有作品」的樣子（獎勵不會重複拿）
 // =====================================================================
-const ART_FREE_MAX = 3;
+const ART_FREE_MAX = 1;
+// 學期：8 月～隔年 1 月＝上學期、2～7 月＝下學期；以前學期的畫會一直留著
+const artTerm = t => { const d = new Date(t || 0), y = d.getFullYear(), m = d.getMonth() + 1; return m >= 8 ? y + 'a' : m === 1 ? (y - 1) + 'a' : y + 'b'; };
 // 同一個節日，不同年的作品分開收（用畫的日期算是哪一年的節日）
 function artKey(a) {
   const s = artSlot(a); if (!s || s[0] !== 'f') return s;
@@ -21688,10 +21692,10 @@ function artKey(a) {
 artTidy = function (L) {
   L = (L || []).filter(x => x && x.id).sort((x, y) => (x.at || 0) - (y.at || 0));
   const last = {}; L.forEach(x => { const k = artKey(x); if (k) last[k] = x; });
-  const free = L.filter(x => !artSlot(x)).slice(-ART_FREE);
+  const T = {}; L.filter(x => !artSlot(x)).forEach(x => (T[artTerm(x.at)] = T[artTerm(x.at)] || []).push(x)); const free = [].concat(...Object.values(T).map(a => a.slice(-ART_FREE)));
   return L.filter(x => { const k = artKey(x); return k ? last[k] === x : free.includes(x); });
 };
-const artFreeN = () => (me && me.art || []).filter(x => !artSlot(x)).length;
+const artFreeN = () => { const t = artTerm(Date.now()); return (me && me.art || []).filter(x => !artSlot(x) && artTerm(x.at) === t).length; };   // 這學期的自由創作
 // 今年（這一次節日）的作品
 const artFest = f => { const n = festNear(f); return n && (me.art || []).find(a => artKey(a) === 'f:' + f.id + ':' + n.y) || null; };
 async function artRemove(a) {
@@ -21705,7 +21709,7 @@ artDelete = async function (id) { const a = (me.art || []).find(x => x.id === id
   runMini = async function (def, need) {
     const free = def && (def.waves || []).some(w => w.type === 'paintFree' && !w.slot && !w.gift);
     if (free && artFreeN() >= ART_FREE_MAX) {
-      const v = await choose('painter', `你的自由創作已經有 ${artFreeN()} 張了！最多放 ${ART_FREE_MAX} 張，要先刪掉${artFreeN() > ART_FREE_MAX ? '幾' : '一'}張，才能再畫新的喔。`, [{ t: '🖼️ 打開我的作品', v: 1 }, { t: '先不用', v: 0 }]);
+      const v = await choose('painter', `你這學期已經有 ${artFreeN()} 張自由創作了！每學期可以留 ${ART_FREE_MAX} 張，要先刪掉這學期的，才能再畫新的喔。以前學期的畫會一直留著。`, [{ t: '🖼️ 打開我的作品', v: 1 }, { t: '先不用', v: 0 }]);
       if (v) setTimeout(() => openGallery(), 60);
       return null;
     }
@@ -22052,7 +22056,7 @@ WEARS.weap = SKINS; WEARN.weap = '武器';
 const wearSet0 = wearSet;
 wearSet = function (id) {   // 自己有的武器，也可以拿來當外觀（@武器）
   if (WTAB !== 'weap' || String(id)[0] !== '@') return wearSet0(id);
-  if (!me.weapons.includes(id.slice(1))) return; const w = club().wear; w.weap = w.weap === id ? '' : id; clubSave(); SFX.go(); openWear();
+  if (!me.weapons.includes(id.slice(1)) && !(((me.club || {}).keep || {}).w || {})[id.slice(1)]) return; const w = club().wear; w.weap = w.weap === id ? '' : id; clubSave(); SFX.go(); openWear();
 };
 const putArt = (c, im, max = 3) => { const g = c.getContext('2d'), s = Math.max(1, Math.min(max, Math.floor(Math.min((c.width - 2) / im.width, (c.height - 2) / im.height)))); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(im, Math.round((c.width - im.width * s) / 2), Math.round((c.height - im.height * s) / 2), im.width * s, im.height * s); };
 // 手的位置：武器底部對齊握把
@@ -22075,10 +22079,11 @@ openWear = function (tab) {
   const all = L.map((x, i) => i).filter(i => L[i]), nor = all.filter(i => !L[i].fest), fes = all.filter(i => L[i].fest).sort((a, b) => (festOn(L[b].fest) - festOn(L[a].fest)) || (wearOwn(WTAB, L[b]) - wearOwn(WTAB, L[a])));
   const got = Object.keys(WEARS).reduce((n, k) => n + WEARS[k].filter(x => x && wearOwn(k, x)).length, 0), tot = Object.keys(WEARS).reduce((n, k) => n + WEARS[k].filter(Boolean).length, 0);
   const blk = (t, h) => h ? `<div class="wearh">${t}</div><div class="weargrid">${h}</div>` : '', C = L2 => L2.map(cell).join('');
+  const KW = isW ? keepOf(me).w : {}, kept = Object.keys(KW).filter(id => WEAPONS[id] && !me.weapons.includes(id)).map(id => { const v = '@' + id, on = w.weap === v; return `<div class="wearc ${on ? 'on' : ''}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${WEAPONS[id].n}</b><small>${keepSem(KW[id])}拿到</small><button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${v}')">${on ? '脫下' : '換上'}</button></div>`; }).join('');
   const mine = isW ? me.weapons.filter(id => WEAPONS[id]).map(id => { const v = '@' + id, on = w.weap === v; return `<div class="wearc ${on ? 'on' : ''}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${typeof wName === 'function' ? wName(id) : WEAPONS[id].n}</b><button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${v}')">${on ? '脫下' : '換上'}</button></div>`; }).join('') : '';
   openModal(`<div class="mtitle">👕 造型衣櫃 <span style="font-size:18px">🪙 ${me.gold}</span><span style="font-size:15px;opacity:.75">收集 ${got} / ${tot}</span><button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
     ${sale ? saleBar('c') : ''}<div class="wearbox"><div class="wearme"><canvas id="wearCv" width="190" height="210"></canvas><b>${esc(me.name)}</b><small>${isW ? '只換手上的樣子，攻擊力和打法照「背包」裝備的武器' : '造型只改外觀，不會影響強弱'}</small></div>
-    <div style="flex:1;min-width:0" id="wgrid"><div class="weartabs">${['hat', 'cloth', 'cape', 'aura', 'weap'].map(k => `<button class="pbtn small ${k === WTAB ? 'green' : 'gray'}" onclick="openWear('${k}')">${WEARN[k]}</button>`).join('')}</div>${blk('🎉 節日限定（現在拿得到！）', C(fes.filter(i => festOn(L[i].fest))))}${blk('平常就能買', C(nor))}${blk('拿自己的武器當外觀（免費）', mine)}${blk('🎉 其他節日限定', C(fes.filter(i => !festOn(L[i].fest))))}</div></div>`);
+    <div style="flex:1;min-width:0" id="wgrid"><div class="weartabs">${['hat', 'cloth', 'cape', 'aura', 'weap'].map(k => `<button class="pbtn small ${k === WTAB ? 'green' : 'gray'}" onclick="openWear('${k}')">${WEARN[k]}</button>`).join('')}</div>${blk('🎉 節日限定（現在拿得到！）', C(fes.filter(i => festOn(L[i].fest))))}${blk('平常就能買', C(nor))}${blk('拿自己的武器當外觀（免費）', mine)}${blk('🏅 紀念武器：以前學期拿過的（免費）', kept)}${blk('🎉 其他節日限定', C(fes.filter(i => !festOn(L[i].fest))))}</div></div>`);
   const MUL = { hat: 10, cape: 1000, cloth: 100000 };
   document.querySelectorAll('[data-w]').forEach(c => { const g = c.getContext('2d'), i = +c.dataset.w; if (isW) return putArt(c, skinArt(L[i].id)); g.imageSmoothingEnabled = false; const im = heroSprites(MUL[WTAB] ? (me.look | 0) + i * MUL[WTAB] : lookCode()).stand.r; g.drawImage(im, 40 - im.width * 1.5, 70 - im.height * 3, im.width * 3, im.height * 3); if (WTAB === 'aura') drawAura(g, 40, 38, .4, L[i].id, 2.4); });
   document.querySelectorAll('[data-wa]').forEach(c => putArt(c, weaponArt(c.dataset.wa)));
@@ -22130,6 +22135,87 @@ openBag = function (tab) {
 .jpair{align-items:center}.jcard{min-height:240px}
 .wmleg{color:#5a3a22;font-weight:800;font-size:14px}
 `; document.head.appendChild(st); }
+// =====================================================================
+//  換學期：會影響難度的重來（等級、主線、金幣、道具、武器），有紀念價值的都留著
+//  ‧資料放在 me.club.keep（跟著帳號走）：w＝拿過的武器 { 武器: 學期 }、tt＝拿過的稱號、sem＝每個學期的成績
+//  ‧只會「新增」資料，不會改掉學期存檔裡原本的欄位
+// =====================================================================
+const keepKey = p => p.grade + '-' + p.sem;
+const keepSem = k => k === '7-0' ? '傳說篇' : ['', '一', '二', '三', '四', '五', '六'][+k[0]] + SEM_NAME[+k[2]];
+const KZW = ['easy', 'mid', 'hard', 'hell'];
+function keepOf(p) {
+  const c = p.club = p.club || {}; c.pet = c.pet || { own: {}, act: null, eggs: 0, egg: null }; c.wear = c.wear || { own: [], hat: '', cape: '', aura: '' };
+  const K = c.keep = c.keep || {}; K.w = K.w || {}; K.tt = K.tt || []; K.sem = K.sem || {}; return K;
+}
+const keepTitle = (K, t) => { if (t && !K.tt.includes(t)) K.tt.push(t); };
+// 把一份學期存檔裡值得紀念的東西記下來（只讀不改）
+function keepAbsorb(K, p) {
+  if (!p || p.demo || p.grade == null || !PACKS[keepKey(p)]) return;
+  const k = keepKey(p), L = legacyOfProfile(p), n = PACKS[k].quests.length - 1, S = K.sem[k] = K.sem[k] || {};
+  (p.weapons || []).forEach(id => { if (WART[id] && !K.w[id]) K.w[id] = k; });
+  keepTitle(K, p.title);
+  Object.entries(p.fest || {}).forEach(([f, r]) => { const F = r && r.done && FEST_BY[f.replace(/\d+$/, '')]; if (F) keepTitle(K, F.title); });
+  S.lv = Math.max(S.lv || 0, p.lv || 1); S.n = n; S.q = Math.max(0, Math.min(n, L.quest || 0));
+  S.s = Math.max(S.s || 0, Object.values(p.stars || {}).reduce((a, b) => a + (+b || 0), 0));
+  const z = Object.entries(p.zw || {}).filter(([kd]) => ZWOSS[kd] && Object.values(PACKS[k].areas || {}).length && zwSemOf(kd) === k).reduce((m, [, T]) => Math.max(m, KZW.reduce((a, d, i) => T[d] ? i + 1 : a, 0)), 0);
+  if (z) S.z = Math.max(S.z || 0, z);
+  const tw = (p.tw || {}).best || 0; if (tw) K.tw = Math.max(K.tw || 0, tw);
+}
+// 真王是哪個學期的：照 ZWOSS 的順序（三上、三下、四上……六下）
+const zwSemOf = kd => { const i = Object.keys(ZWOSS).indexOf(kd); return i < 0 ? '' : (3 + (i >> 1)) + '-' + (i % 2); };
+function keepSync() { if (me && !me.demo) keepAbsorb(keepOf(me), me); }
+{ const old = saveMe; saveMe = function () { try { keepSync(); } catch (e) { console.warn(e); } return old.apply(this, arguments); }; }
+const semOrd = p => p.grade * 2 + p.sem;
+// 帳號裡所有學期都記進紀念冊（以前就玩過的學期也算）
+function keepSlots(p, slots) { if (!p || p.demo) return; const K = keepOf(p); Object.values(slots || {}).filter(x => x && x.grade != null).sort((a, b) => semOrd(a) - semOrd(b)).forEach(x => keepAbsorb(K, x)); }
+// 新學期：榮譽（挑戰塔最高層、真王紀錄、節日任務紀錄）一起帶過去
+function carryHonor(p, olds) {
+  const J = x => JSON.parse(JSON.stringify(x));
+  (olds || []).forEach(o => {
+    if ((o.tw || {}).best) p.tw = { best: Math.max((p.tw || {}).best || 0, o.tw.best) };
+    Object.entries(o.zw || {}).forEach(([k, T]) => { p.zw = p.zw || {}; p.zw[k] = Object.assign(J(T), p.zw[k] || {}); });
+    Object.entries(o.fest || {}).forEach(([k, r]) => { p.fest = p.fest || {}; p.fest[k] = Object.assign(J(r), p.fest[k] || {}); });
+  });
+}
+// 離線版：沒有帳號，所以從這台電腦上同一個人的舊存檔把東西帶過來
+function carryLocal(p, olds) {
+  const J = x => JSON.parse(JSON.stringify(x)), mx = (a, b) => { Object.entries(b || {}).forEach(([k, v]) => { a[k] = typeof v === 'number' ? Math.max(a[k] || 0, v) : v && typeof v === 'object' ? mx(a[k] || {}, v) : a[k] || v; }); return a; };
+  olds = olds.slice().sort((a, b) => semOrd(a) - semOrd(b)); ensureExtra(p); carryHonor(p, olds);
+  const art = {}; olds.forEach(o => { mx(p.dex, o.dex); mx(p.ach, o.ach); mx(p.stat, o.stat); (o.art || []).forEach(a => { if (a && a.id) art[a.id] = J(a); }); });
+  if (Object.keys(art).length) p.art = artTidy(Object.values(art).concat(p.art || []));
+  const cs = olds.map(o => o.club).filter(Boolean).sort((a, b) => (a.t || 0) - (b.t || 0));
+  if (cs.length) {
+    const c = p.club = J(cs[cs.length - 1]); const K = keepOf(p);
+    cs.slice(0, -1).forEach(x => {
+      Object.entries((x.pet || {}).own || {}).forEach(([k, v]) => { const m = c.pet.own[k]; if (!m || (v.lv || 0) > (m.lv || 0)) c.pet.own[k] = J(v); });
+      ((x.wear || {}).own || []).forEach(k => { if (!c.wear.own.includes(k)) c.wear.own.push(k); });
+      const k2 = x.keep || {}; Object.entries(k2.w || {}).forEach(([a, b]) => { if (!K.w[a] || b < K.w[a]) K.w[a] = b; }); (k2.tt || []).forEach(t => keepTitle(K, t)); Object.entries(k2.sem || {}).forEach(([a, b]) => { K.sem[a] = K.sem[a] || J(b); });
+    });
+    c.t = Date.now();
+  }
+  keepSlots(p, olds);
+}
+// ---------- 紀念冊 ----------
+const TIT = t => { me.title = t; saveMe(); updateHUD(); SFX.go(); openKeep(); };
+function openKeep() {
+  if (!me || B.st || UI.busy) return; ensureExtra(me); if (!me.demo) keepSync(); const K = keepOf(me), W = Object.keys(K.w).filter(id => WEAPONS[id]);
+  const pets = Object.keys(club().pet.own).length, arts = (me.art || []).length;
+  const sems = Object.keys(K.sem).filter(k => PACKS[k]).sort();
+  openModal(`<div class="mtitle">🏅 我的紀念冊<button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
+    <div class="kpn">換新學期時，這裡的東西都會跟著你。等級、金幣、道具和武器會重新開始。</div>
+    <div class="kpsum"><div><b>${pets}</b>隻寵物</div><div><b>${arts}</b>件作品</div><div><b>${Object.keys(me.ach || {}).length}</b>個成就</div><div><b>${W.length}</b>把紀念武器</div><div><b>${Math.max(K.tw || 0, (me.tw || {}).best || 0)}</b>層挑戰塔</div></div>
+    <h3>📖 每個學期的冒險</h3><div class="kpsem">${sems.map(k => { const S = K.sem[k]; return `<div class="kpc"><b>${keepSem(k)}　${esc(PACKS[k].title)}</b><span>Lv${S.lv}　主線 ${S.q >= S.n ? '全部完成' : `${S.q} / ${S.n} 關`}</span><span>⭐ ${S.s || 0} 顆星${S.z ? `　👑 真王：${ZWD[KZW[S.z - 1]].n}` : ''}</span></div>`; }).join('') || '<div>開始冒險後就會有紀錄喔！</div>'}</div>
+    <h3>🏆 我的稱號</h3><div class="kptt">${K.tt.map((t, i) => `<button class="pbtn small ${me.title === t ? 'green' : 'gray'}" data-tt="${i}">${esc(t)}</button>`).join('')}${K.tt.length ? `<button class="pbtn small ${me.title ? 'gray' : 'green'}" data-tt="-1">不戴稱號</button>` : '<div>完成節日任務，或換新學期時，就會拿到稱號！</div>'}</div>
+    <h3>⚔️ 拿過的武器</h3><div class="kpn">到「👕 衣櫃 → 武器」可以免費拿來當外觀。</div><div class="kpw">${W.map(id => `<div class="kpi"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${WEAPONS[id].n}</b><small>${keepSem(K.w[id])}</small></div>`).join('')}</div>`);
+  document.querySelectorAll('#modal [data-wa]').forEach(c => putArt(c, weaponArt(c.dataset.wa)));
+  document.querySelectorAll('#modal [data-tt]').forEach(b => b.onclick = () => TIT(+b.dataset.tt < 0 ? '' : K.tt[+b.dataset.tt]));
+}
+{ const old = openDex; openDex = function () { old(); const t = document.querySelector('#modal .mtitle'); if (!t || !me || B.st) return; const b = document.createElement('button'); b.className = 'pbtn small'; b.style.marginLeft = 'auto'; b.innerHTML = '🏅 紀念冊'; b.onclick = () => { SFX.go(); openKeep(); }; const c = t.querySelector('button'); c.style.marginLeft = '8px'; t.insertBefore(b, c); }; }
+(() => { const st = document.createElement('style'); st.textContent = `.kpn{font-weight:800;font-size:16px;margin:2px 0 10px}.kpsum{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.kpsum div{background:#fff8e6;border:3px solid #2b1d14;padding:8px;text-align:center;font-weight:800;font-size:15px}.kpsum b{display:block;font-size:26px;line-height:1.2}
+.kpsem{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-weight:800}.kpc{background:#fff8e6;border:3px solid #2b1d14;padding:8px 12px;display:flex;flex-direction:column;gap:3px;font-size:15px}.kpc b{font-size:17px}
+.kptt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-weight:800}.kptt .pbtn{width:100%;box-sizing:border-box;height:40px;white-space:nowrap}.kptt>div{grid-column:1/-1}
+.kpw{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.kpi{background:#fff8e6;border:3px solid #2b1d14;padding:6px;height:136px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;text-align:center;font-size:14px}.kpi small{margin-top:auto;font-weight:800;opacity:.75}`; document.head.appendChild(st); })();
+
 // ---------- 開始 ----------
 fitStage();
 (window.BOOT || showTitle)();
