@@ -5017,7 +5017,7 @@ function openDex() {
       <div class="in">${n ? (M.boss ? '👑 ' : '') + M.n : '？？？'}${me.dex[k + '*'] ? ' <span title="打倒過黃金版">✨</span>' : ''}${me.dex[k + '!'] ? ' <span title="打倒過傳說版">🌟</span>' : ''}${me.dex[k + '~'] ? ' <span title="打倒過禁忌版">😈</span>' : ''}${me.dex[k + '~*'] ? '<span title="打倒過禁忌黃金版">✨</span>' : ''}${me.dex[k + '~!'] ? '<span title="打倒過禁忌傳說版">🌟</span>' : ''}</div>
       ${n ? `<div class="id">打倒 ${n} 次　弱點 ${KIND[M.weak].icon}${KIND[M.weak].n}<br>${(MON_TRAITS[k] || []).map(t => TRAITS[t].n).join(' ') || '沒有特殊能力'}</div>` : '<div class="id">還沒遇過</div>'}</div>`; }).join('')}</div>
     <h3>🏆 成就 ${Object.keys(me.ach).length} / ${ACH.length}</h3>
-    <div class="achs">${ACH.map(a => `<div class="ach ${me.ach[a.id] ? 'on' : ''}"><b>${a.n}</b><br><small>${a.d}</small></div>`).join('')}</div>`);
+    <div class="achs">${ACH.map(a => `<div class="ach ${me.ach[a.id] ? 'on' : ''}"><b>${a.n}</b><br><small>${a.d}</small>${ACH_GIFT[a.id] ? `<br><small class="achg">👕 ${ACH_GIFT[a.id]}</small>` : ''}</div>`).join('')}</div>`);
   document.querySelectorAll('.dexi').forEach(el => {
     const c = scaled(monSprite(el.dataset.k, 0), 1); const k = el.dataset.k;
     const h = 64, s = Math.max(1, Math.floor(h / c.height)); const big = scaled(monSprite(k, 0), Math.min(3, s));
@@ -22089,7 +22089,7 @@ openWear = function (tab) {
   const mine = isW ? [...new Set(me.weapons.filter(id => WEAPONS[id]).map(wBase))].map(id => { const v = '@' + id, on = w.weap === v; return `<div class="wearc ${on ? 'on' : ''}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${typeof wName === 'function' ? wName(id) : WEAPONS[id].n}</b><button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${v}')">${on ? '脫下' : '換上'}</button></div>`; }).join('') : '';
   openModal(`<div class="mtitle">👕 造型衣櫃 <span style="font-size:18px">🪙 ${me.gold}</span><span style="font-size:15px;opacity:.75">收集 ${got} / ${tot}</span><button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
     ${sale ? saleBar('c') : ''}<div class="wearbox"><div class="wearme"><canvas id="wearCv" width="190" height="210"></canvas><b>${esc(me.name)}</b><small>${isW ? '只換手上的樣子，攻擊力和打法照「背包」裝備的武器' : '造型只改外觀，不會影響強弱'}</small></div>
-    <div style="flex:1;min-width:0" id="wgrid"><div class="weartabs">${['hat', 'cloth', 'cape', 'aura', 'weap'].map(k => `<button class="pbtn small ${k === WTAB ? 'green' : 'gray'}" onclick="openWear('${k}')">${WEARN[k]}</button>`).join('')}</div>${blk('🎉 節日限定（現在拿得到！）', C(fes.filter(i => festOn(L[i].fest))))}${blk('平常就能買', C(nor))}${blk('拿自己的武器當外觀（免費）', mine)}${blk('🏅 紀念武器：以前學期拿過的（免費）', kept)}${blk('🎉 其他節日限定', C(fes.filter(i => !festOn(L[i].fest))))}</div></div>`);
+    <div style="flex:1;min-width:0" id="wgrid"><div class="weartabs">${['hat', 'cloth', 'cape', 'aura', 'weap'].map(k => `<button class="pbtn small ${k === WTAB ? 'green' : 'gray'}" onclick="openWear('${k}')">${WEARN[k]}</button>`).join('')}</div>${blk('🎉 節日限定（現在拿得到！）', C(fes.filter(i => festOn(L[i].fest))))}${blk('平常就能買', C(nor.filter(i => L[i].price)))}${blk('🏆 完成挑戰就能拿到', C(nor.filter(i => !L[i].price)))}${blk('拿自己的武器當外觀（免費）', mine)}${blk('🏅 紀念武器：以前學期拿過的（免費）', kept)}${blk('🎉 其他節日限定', C(fes.filter(i => !festOn(L[i].fest))))}</div></div>`);
   const MUL = { hat: 10, cape: 1000, cloth: 100000 };
   document.querySelectorAll('[data-w]').forEach(c => { const g = c.getContext('2d'), i = +c.dataset.w; if (isW) return putArt(c, skinArt(L[i].id)); g.imageSmoothingEnabled = false; const im = heroSprites(MUL[WTAB] ? (me.look | 0) + i * MUL[WTAB] : lookCode()).stand.r; g.drawImage(im, 40 - im.width * 1.5, 70 - im.height * 3, im.width * 3, im.height * 3); if (WTAB === 'aura') drawAura(g, 40, 38, .4, L[i].id, 2.4); });
   document.querySelectorAll('[data-wa]').forEach(c => putArt(c, weaponArt(c.dataset.wa)));
@@ -22339,7 +22339,8 @@ function kidRoll(st, rnd0 = Math.random) {
   const K = kidKinds(), now = (WEAPONS[me.eq] || {}).kind, kind = K.includes(now) && rnd0() < .35 ? now : K[Math.floor(rnd0() * K.length)];
   const lo = me.lv < 8 ? 3 : 6, hi = me.lv < 8 ? 6 : me.grade >= 5 ? 10 : 8, all = Object.keys(WSET).filter(k => WEAPONS[k].kind === kind && WSET[k][2] > 0 && !WEAPONS[k].fest && !W_VIP.includes(k) && k !== 'L_whip0');
   const fit = all.filter(k => WSET[k][0] >= lo && WSET[k][0] <= hi), b = pick(fit.length ? fit : all), mods = shuffle(Object.keys(AFFIX)).slice(0, rar === 1 ? 1 : 2);
-  return { id: 'W' + Date.now().toString(36) + irnd(100, 999), base: b, rar, mods, atk: WSET[b][0] + KRAR[rar] };
+  let id; do { id = 'W' + Date.now().toString(36) + irnd(100, 999); } while (me.weapons.includes(id));
+  return { id, base: b, rar, mods, atk: WSET[b][0] + KRAR[rar] };
 }
 const meltGold = w => PACK.legend ? Math.round(w.atk * (4 + w.rar * 3)) : 20 + w.rar * 20;
 async function kidLoot(st) {
@@ -22383,6 +22384,71 @@ function openWDex() {
 #modal .px:has(.wdgrid),#modal .px:has(.dexgrid){width:min(980px,96vw);max-width:min(980px,96vw);height:92vh;box-sizing:border-box}.icard .in span[style*="#5aa7ff"],.wearc span[style*="#5aa7ff"]{color:#1f66b8!important}.icard .in span[style*="#c07aff"]{color:#7f35c9!important}.icard .in span[style*="#ffb43a"]{color:#b06200!important}
 .shopk{grid-column:1/-1;font-weight:900;font-size:17px;margin-top:4px}`; document.head.appendChild(st); })();
 
+// =====================================================================
+//  套裝補齊頭套，加上「完成成就就能拿到」的造型（一律接在清單最後面，舊的編號不會變）
+// =====================================================================
+const byAch = id => { const a = ACH.find(x => x.id === id); return { ach: id, lock: `成就「${a.n.replace(/^\S+\s/, '')}」`, ok: p => !!(p.ach && p.ach[id]) }; };
+const byLv = n => ({ lock: `練到 Lv${n}`, ok: p => (p.lv | 0) >= n });
+const wearNew = (L, id, n, how, x) => L.push(Object.assign({ id, n }, typeof how === 'number' ? { price: how } : how, x));
+[
+  // ---- 配成一套的頭套（商店買）----
+  ['dinoh', '恐龍頭套', 3000, P => { P.rect(2, -2, 8, 1, '#6abe30'); P.rect(1, -1, 10, 3, '#6abe30'); P.rect(1, 2, 2, 6, '#6abe30'); P.rect(9, 2, 2, 5, '#6abe30'); P.rect(3, 2, 8, 1, '#4f9a22'); [4, 6, 8, 10].forEach(x => P.px(x, 3, '#fff')); P.rect(4, -1, 2, 2, '#fff'); P.rect(8, -1, 2, 2, '#fff'); P.px(5, 0, '#1a1020'); P.px(9, 0, '#1a1020'); P.px(11, 1, '#4f9a22'); [[0, 0], [0, 3], [0, 6]].forEach(([x, y]) => { P.rect(x, y, 1, 2, '#ffb43a'); P.px(x - 1, y, '#ffb43a'); }); P.rect(3, -4, 2, 2, '#ffb43a'); P.rect(6, -3, 1, 1, '#ffb43a'); }],
+  ['rainh', '黃色雨帽', 500, P => { P.rect(4, -2, 5, 1, '#ffe14a'); P.rect(3, -1, 7, 2, '#ffd23f'); P.rect(1, 1, 10, 1, '#f0b91f'); P.rect(-1, 2, 4, 1, '#f0b91f'); P.rect(4, -1, 1, 1, '#fff'); P.rect(1, 3, 1, 3, '#ffd23f'); }],
+  ['sailh', '水手帽', 900, P => { P.rect(3, -2, 6, 1, '#fff'); P.rect(2, -1, 8, 1, '#fff'); P.rect(2, 0, 8, 1, '#2f5fa8'); P.rect(2, 1, 8, 1, '#fff'); P.px(6, 0, '#ffd23f'); P.rect(1, 1, 1, 3, '#2f5fa8'); P.px(0, 3, '#2f5fa8'); }],
+  ['toph', '小禮帽', 1500, P => { P.rect(3, -4, 6, 4, '#2b3a5a'); P.rect(3, -4, 6, 1, '#43547a'); P.rect(3, 0, 6, 1, '#e04f3f'); P.rect(1, 1, 10, 1, '#2b3a5a'); }],
+  ['helm', '勇者頭盔', 5000, P => { P.rect(3, -2, 6, 1, '#d5dce4'); P.rect(2, -1, 8, 3, '#b8c4d4'); P.rect(1, 1, 2, 6, '#9aa8ba'); P.rect(9, 1, 2, 6, '#9aa8ba'); P.rect(2, 2, 8, 1, '#ffd23f'); P.rect(3, -1, 2, 1, '#fff'); P.rect(4, -5, 4, 1, '#e04f3f'); P.rect(2, -4, 6, 1, '#e04f3f'); P.rect(1, -3, 5, 1, '#c03a2c'); }],
+  ['gradh', '學士帽', { lock: '某一個學期的主線全部過關', ok: OUTFITS.find(x => x && x.id === 'grad').ok }, P => { P.rect(3, 0, 6, 2, '#23233a'); P.rect(1, -1, 10, 1, '#2f2f4c'); P.rect(3, -2, 6, 1, '#3c3c5e'); P.rect(1, 0, 1, 3, '#ffd23f'); P.rect(0, 3, 2, 2, '#ffd23f'); }],
+  // ---- 成就 ----
+  ['a_slime', '史萊姆帽', byAch('kill100'), P => { P.rect(4, -4, 4, 1, '#8ae06a'); P.rect(3, -3, 6, 1, '#6abe30'); P.rect(2, -2, 8, 3, '#6abe30'); P.rect(1, 1, 10, 1, '#4f9a22'); P.px(4, -1, '#1a1020'); P.px(7, -1, '#1a1020'); P.rect(5, 0, 2, 1, '#e04f3f'); P.px(4, -3, '#fff'); }],
+  ['a_chest', '寶箱帽', byAch('chest15'), P => { P.rect(2, -4, 8, 2, '#a8703a'); P.rect(2, -4, 8, 1, '#c98a4e'); P.rect(2, -2, 8, 1, '#1a1020'); [3, 5, 7].forEach(x => P.px(x, -2, '#ffe14a')); P.rect(2, -1, 8, 3, '#8a5a2b'); P.rect(2, -4, 1, 6, '#ffd23f'); P.rect(9, -4, 1, 6, '#ffd23f'); P.rect(5, -1, 2, 2, '#ffd23f'); P.px(5, 0, '#7a4e2d'); }],
+  ['a_spring', '彈簧帽', byAch('jump200'), P => { P.rect(2, 0, 8, 2, '#e04f3f'); P.rect(4, -1, 4, 1, '#d5dce4'); P.rect(5, -2, 3, 1, '#9aa6b2'); P.rect(4, -3, 3, 1, '#d5dce4'); P.rect(4, -5, 4, 2, '#ffd23f'); P.px(5, -5, '#fff'); }],
+  ['a_bird', '聊天小鳥', byAch('chatty'), P => { P.rect(4, -4, 4, 3, '#5aa7e0'); P.rect(3, -3, 5, 3, '#5aa7e0'); P.rect(5, -1, 3, 1, '#fff'); P.px(7, -4, '#1a1020'); P.rect(8, -3, 2, 1, '#ffb43a'); P.rect(1, -2, 2, 1, '#3a7bd5'); P.rect(4, -2, 2, 1, '#3a7bd5'); P.rect(3, 0, 6, 1, '#a8703a'); P.rect(2, 1, 8, 1, '#8a5a2b'); }],
+  ['a_explore', '探險家帽', byAch('dex'), P => { P.rect(4, -3, 4, 1, '#e8d8a8'); P.rect(3, -2, 6, 2, '#d8c48a'); P.rect(3, 0, 6, 1, '#7a4e2d'); P.rect(1, 1, 10, 1, '#c9b070'); P.rect(5, -1, 2, 2, '#8ad8ff'); P.px(5, -1, '#fff'); }],
+  ['a_king', '勇王之冠', byAch('zwmid'), P => { P.rect(2, 1, 8, 1, '#fff'); P.rect(2, -1, 8, 2, '#ffd23f'); P.rect(3, -2, 6, 1, '#d33c3c'); P.rect(4, -3, 4, 1, '#d33c3c'); [2, 5, 9].forEach(x => P.rect(x, -3, 1, 2, '#ffd23f')); P.rect(5, -5, 2, 2, '#ffe88a'); P.px(3, 0, '#e04f3f'); P.px(6, 0, '#5aa7e0'); P.px(8, 0, '#6abe30'); }],
+  ['a_forbid', '禁忌皇冠', byAch('forbidl'), P => { P.rect(2, 0, 8, 2, '#2a1540'); P.rect(2, 1, 8, 1, '#5b1f7a'); [2, 9].forEach(x => P.rect(x, -4, 1, 4, '#5b1f7a')); [4, 7].forEach(x => P.rect(x, -3, 1, 3, '#5b1f7a')); [[2, -5], [9, -5], [4, -4], [7, -4]].forEach(([x, y]) => P.px(x, y, '#ff3bd0')); P.rect(5, -1, 2, 2, '#ff3b6b'); }]
+].forEach(([id, n, how, d]) => wearNew(HATS, id, n, how, { d }));
+[
+  ['a_vol', '熱心志工背心', byAch('sides'), { c: '#ff8a2a', p: '#4a5568', b: '#2b3a5a', d: P => { P.rect(3, 10, 6, 1, '#fff3a8'); P.rect(3, 8, 1, 4, '#fff3a8'); P.rect(8, 8, 1, 4, '#fff3a8'); P.px(5, 8, '#fff'); P.px(6, 8, '#fff'); } }],
+  ['a_hunter', '賞金獵人大衣', byAch('bounty10'), { c: '#7a4e2d', p: '#3a2a20', b: '#ffd23f', d: P => { P.rect(5, 8, 2, 4, '#e8d8b8'); P.rect(2, 12, 3, 3, '#7a4e2d'); P.rect(7, 12, 3, 3, '#7a4e2d'); P.px(3, 9, '#ffd23f'); P.rect(4, 7, 4, 1, '#e04f3f'); } }],
+  ['a_guard', '守護者戰甲', byAch('perfect30'), { c: '#3a7bd5', p: '#24466e', b: '#d5dce4', d: P => { P.rect(1, 8, 2, 2, '#d5dce4'); P.rect(9, 8, 2, 2, '#d5dce4'); P.rect(4, 9, 4, 2, '#d5dce4'); P.rect(5, 11, 2, 1, '#d5dce4'); P.rect(5, 9, 2, 2, '#ffd23f'); } }],
+  ['a_master', '大師道服', byAch('master3'), { c: '#fdfdfd', p: '#f0f0f0', b: '#23233a', d: P => { P.px(4, 8, '#c9d1dc'); P.px(5, 9, '#c9d1dc'); P.px(6, 10, '#c9d1dc'); P.px(7, 8, '#c9d1dc'); P.px(6, 9, '#c9d1dc'); P.rect(3, 11, 6, 1, '#23233a'); P.rect(6, 12, 1, 2, '#23233a'); P.px(8, 9, '#e04f3f'); } }],
+  ['a_gold', '黃金戰甲', byAch('dexgold'), { c: '#ffd23f', p: '#c98a1a', b: '#e04f3f', d: P => { P.rect(1, 8, 2, 2, '#fff3a8'); P.rect(9, 8, 2, 2, '#fff3a8'); P.rect(4, 8, 1, 3, '#fff3a8'); P.rect(5, 9, 2, 2, '#e04f3f'); P.px(5, 9, '#ff9a8a'); P.rect(3, 14, 2, 1, '#fff3a8'); P.rect(7, 14, 2, 1, '#fff3a8'); } }],
+  ['a_night', '惡夢戰袍', byAch('zwhell'), { c: '#2a1540', p: '#1a0c2a', b: '#ff3b6b', d: P => { P.rect(1, 8, 2, 1, '#8a3ab8'); P.rect(9, 8, 2, 1, '#8a3ab8'); P.px(0, 7, '#c86bff'); P.px(11, 7, '#c86bff'); P.rect(5, 9, 2, 1, '#ff3b6b'); P.px(4, 10, '#ff3b6b'); P.px(7, 10, '#ff3b6b'); P.rect(2, 12, 8, 2, '#3a1f5a'); P.rect(2, 14, 8, 1, '#8a3ab8'); } }]
+].forEach(([id, n, how, x]) => wearNew(OUTFITS, id, n, how, x));
+const wingsOf = F => P => [-1, 1].forEach(s => F((x, y, w, h, c) => P.rect(s < 0 ? x : 12 - x - w, y, w, h, c)));
+[
+  ['a_page', '故事書披風', byAch('story'), P => { capeOf('#fff6dc', '#c9a878')(P); [[0, 11], [-1, 13], [10, 11], [11, 13]].forEach(([x, y]) => P.rect(x, y, 2, 1, '#8a7a66')); }],
+  ['a_bolt', '閃電披風', byAch('crit20'), P => { capeOf('#2b3a7a', '#ffe14a')(P); [[0, 10], [-1, 11], [0, 12], [-1, 13], [11, 10], [12, 11], [11, 12], [12, 13]].forEach(([x, y]) => P.px(x, y, '#ffe14a')); }],
+  ['a_flame', '火焰翅膀', byAch('zwhard'), wingsOf(R => { R(-4, 4, 1, 3, '#ffe14a'); R(-3, 5, 2, 3, '#ffb43a'); R(-4, 7, 3, 2, '#ff8a2a'); R(-1, 7, 2, 3, '#ff5a2a'); R(-3, 9, 4, 1, '#ff5a2a'); R(-2, 10, 3, 2, '#d33c3c'); R(-4, 9, 1, 2, '#ffb43a'); })],
+  ['a_light', '光之翼', byAch('zwclean'), wingsOf(R => { R(-4, 3, 1, 4, '#fff'); R(-3, 5, 1, 4, '#bff4ff'); R(-2, 6, 1, 4, '#fff'); R(-1, 7, 2, 4, '#8ae4ff'); R(-4, 8, 1, 3, '#8ae4ff'); R(-3, 10, 1, 3, '#fff'); R(-2, 11, 1, 2, '#bff4ff'); })]
+].forEach(([id, n, how, d]) => wearNew(CAPES, id, n, how, { d }));
+[
+  ['a_power', '能量漩渦', byAch('skill10'), ['#8ad0ff', '#3a7bd5', '#fff'], 'ring'], ['a_coin', '金幣雨', byAch('gold5'), ['#ffd23f', '#e0a83a', '#fff3a8'], 'fall'], ['a_heart', '寵物愛心', byAch('petmax'), ['#ff7aa8', '#ffb3d0', '#fff'], 'up'],
+  ['a_dust', '傳說星塵', byAch('legend1'), ['#c86bff', '#ffe14a', '#8ad8ff', '#fff'], 'ring'], ['a_max', '封頂金輝', byLv(99), ['#ffd23f', '#ff8a2a', '#fff'], 'zap']
+].forEach(([id, n, how, c, m]) => wearNew(AURAS, id, n, how, { c, m }));
+[
+  ['a_drum', '大雞腿', byAch('kill30'), [11, 18, P => { P.rect(2, 0, 7, 9, '#c9702a'); P.rect(1, 2, 9, 5, '#c9702a'); P.rect(3, 1, 2, 5, '#e8a05a'); P.rect(3, 9, 5, 1, '#a8551a'); P.rect(5, 10, 2, 5, '#fff3e0'); P.rect(4, 15, 2, 2, '#fff'); P.rect(6, 15, 2, 2, '#fff'); }]],
+  ['a_toy', '逗貓棒', byAch('pet1'), [11, 19, P => { P.rect(5, 6, 1, 13, '#a8703a'); P.rect(6, 5, 1, 1, '#a8703a'); P.rect(7, 4, 1, 1, '#d5dce4'); P.rect(8, 3, 1, 2, '#d5dce4'); P.rect(7, 0, 3, 3, '#ff7aa8'); P.px(6, 1, '#ffd23f'); P.px(10, 1, '#5aa7e0'); P.px(8, 1, '#fff'); }]],
+  ['a_bone', '大骨頭', byAch('petall'), [11, 18, P => { P.rect(4, 3, 3, 12, '#fff6e0'); P.rect(4, 3, 1, 12, '#fff'); [0, 14].forEach(y => { P.rect(1, y, 4, 4, '#fff6e0'); P.rect(6, y, 4, 4, '#fff6e0'); P.px(2, y + 1, '#fff'); }); P.rect(6, 5, 1, 9, '#d8c7a6'); }]],
+  ['a_torch', '高塔火炬', byAch('tw10'), [11, 19, P => { P.rect(4, 0, 2, 2, '#ffe14a'); P.rect(3, 2, 5, 3, '#ffb43a'); P.rect(2, 4, 7, 3, '#ff5a2a'); P.rect(4, 4, 3, 3, '#ffe14a'); P.rect(2, 7, 7, 2, '#ffd23f'); P.rect(4, 9, 3, 10, '#7a4e2d'); P.rect(4, 9, 1, 10, '#a8703a'); P.rect(4, 13, 3, 1, '#ffd23f'); }]],
+  ['a_forge', '鍛造神錘', byAch('upgrade'), [12, 17, P => { P.rect(0, 0, 12, 7, '#5a6676'); P.rect(0, 0, 12, 2, '#9aa8ba'); P.rect(0, 5, 12, 2, '#ff5a2a'); P.rect(2, 5, 8, 1, '#ffe14a'); P.rect(5, 7, 2, 10, '#7a4e2d'); P.rect(5, 7, 1, 10, '#a8703a'); P.rect(5, 15, 2, 2, '#ffd23f'); }]],
+  ['a_scythe', '禁忌金鐮刀', byAch('forbidg'), [12, 19, P => { P.rect(8, 1, 2, 18, '#2a1540'); P.rect(8, 1, 1, 18, '#5b3f8a'); P.rect(3, 0, 7, 2, '#ffd23f'); P.rect(1, 1, 4, 2, '#ffd23f'); P.rect(0, 3, 3, 2, '#e0a83a'); P.rect(0, 5, 1, 2, '#e0a83a'); P.rect(4, 0, 4, 1, '#fff3a8'); P.px(9, 3, '#ff3bd0'); P.px(9, 8, '#ff3bd0'); }]],
+  ['a_temple', '神殿權杖', byAch('hidden'), [11, 19, P => { P.rect(4, 6, 3, 13, '#5a4ac8'); P.rect(4, 6, 1, 13, '#8a7af0'); P.rect(1, 1, 2, 5, '#ffd23f'); P.rect(8, 1, 2, 5, '#ffd23f'); P.rect(2, 5, 7, 2, '#ffd23f'); P.rect(4, 0, 3, 5, '#ff5a8a'); P.px(4, 1, '#fff'); P.rect(4, 12, 3, 1, '#ffd23f'); P.rect(4, 18, 3, 1, '#ffd23f'); }]],
+  ['a_collect', '百兵之劍', { lock: '武器圖鑑收集 30 把', ok: p => Object.keys((((p.club || {}).keep) || {}).w || {}).length >= 30 }, [11, 19, P => { ['#ff5a5a', '#ffb43a', '#ffe14a', '#6abe30', '#5aa7e0', '#c86bff'].forEach((c, i) => P.rect(3, 1 + i * 2, 5, 2, c)); P.rect(4, 0, 3, 1, '#fff'); P.rect(3, 1, 1, 12, '#fff'); P.rect(0, 12, 11, 2, '#d5dce4'); P.rect(4, 14, 3, 4, '#23233a'); P.rect(4, 18, 3, 1, '#d5dce4'); }]],
+  ['a_dragon', '龍牙大劍', byLv(50), [12, 19, P => { P.rect(4, 0, 3, 2, '#fff6e0'); P.rect(3, 2, 5, 10, '#f0e2c0'); P.rect(3, 2, 2, 10, '#fff6e0'); [3, 6, 9].forEach(y => { P.rect(8, y, 2, 1, '#f0e2c0'); P.px(2, y + 1, '#fff6e0'); }); P.rect(1, 12, 10, 2, '#3f8f3a'); P.px(3, 12, '#ffe14a'); P.px(8, 12, '#ffe14a'); P.rect(5, 14, 2, 4, '#2f5a2a'); P.rect(4, 18, 4, 1, '#ffd23f'); }]]
+].forEach(([id, n, how, art]) => { SK_ART[id] = art; wearNew(SKINS, id, n, how); });
+
+// 成就完成的時候，順便解鎖造型並告訴學生
+const ACH_GIFT = { forbid1: '禁忌披風', tw30: '塔頂星冠' }; Object.values(WEARS).forEach(L => L.forEach(x => { if (x && x.ach) ACH_GIFT[x.ach] = x.n; }));
+let LOOK_T = 0;
+function lookUnlock() {
+  if (!me || me.demo) return; const o = club().wear.own, n0 = o.length; wearUnlock(); if (o.length === n0) return;
+  const L = o.slice(n0).map(k => { const [t, id] = k.split(':'); return (WEARS[t] || []).find(x => x && x.id === id); }).filter(Boolean).map(x => x.n); clearTimeout(LOOK_T);
+  LOOK_T = setTimeout(() => toast(L.length > 3 ? `👕 衣櫃多了 ${L.length} 個成就造型，快去看看！` : `👕 解鎖造型「${L.join('」「')}」，到衣櫃就能換上！`, 4500), 2600);
+}
+{ const old = checkAch; checkAch = function () { const r = old.apply(this, arguments); try { lookUnlock(); } catch (e) { console.warn(e); } return r; }; }
+
+(() => { const st = document.createElement('style'); st.textContent = '.achg{font-weight:900;color:#a8481a}'; document.head.appendChild(st); })();
 // ---------- 開始 ----------
 fitStage();
 (window.BOOT || showTitle)();
