@@ -12855,6 +12855,38 @@ function tbDrawBomb(g, x, y, s) {
   P('#ffffff', 3, 2.5, .8, .8);
 }
 // 小勇者：顯示在名字旁邊，送出攻擊時揮一下劍
+// ---------- 對戰遊戲共用：玩家真正的造型 ----------
+// 造型編號（lookCode）由對方傳來；舊版沒有傳就當作不知道（留空），不亂編一個造型出來
+const lkv = v => Number.isInteger(v) && v >= 0 && v < 1e8 ? v : null;
+const LKSEEN = {};
+function lkBox(code, bot) {
+  if (bot) return '<lk-b class="lkb bot">🤖</lk-b>';
+  code = lkv(code); if (code == null) return '<lk-b class="lkb"></lk-b>';
+  if (!LKSEEN[code]) {   // 每種造型只畫一次，做成一條樣式
+    const F = heroSprites(code), c = mkCanvas(24, 24), g = c.getContext('2d'); g.drawImage(F.stand.r, 5 - (F.ox || 0), 6 - (F.oy || 0));
+    let st = $('lkCss'); if (!st) { st = document.createElement('style'); st.id = 'lkCss'; document.head.appendChild(st); }
+    st.textContent += `.lk${code}{background-image:url(${c.toDataURL()})}`; LKSEEN[code] = 1;
+  }
+  return `<lk-b class="lkb lk${code}"></lk-b>`;
+}
+// 在遊戲畫面裡畫玩家：cx 身體中間、fy 腳底、sc 放大倍數
+function lkDraw(g, code, pose, cx, fy, face, sc) {
+  const F = heroSprites(code), f = pose === 'stand' ? 'stand' : pose === 'walk' ? 'walk1' : pose === 'dive' || pose === 'lie' ? 'stand' : 'jump', im = F[f][face > 0 ? 'r' : 'l'], w = im.width * sc, h = im.height * sc;
+  g.imageSmoothingEnabled = false;
+  if (pose === 'dive' || pose === 'lie') { g.save(); g.translate(hq(g, cx), hq(g, fy - 7 * sc)); g.rotate(face * Math.PI / 2); g.drawImage(im, -w / 2, -h + 9 * sc, w, h); g.restore(); return; }
+  if (pose === 'hit') {   // 擊球：身體往前傾，加一道揮擊的弧線
+    g.save(); g.translate(hq(g, cx), hq(g, fy - 6 * sc)); g.rotate(face * .32); g.drawImage(im, -w / 2, -h + 6 * sc, w, h); g.restore();
+    const y0 = fy - 9 * sc; [['#1a1020', 2.4], ['#ffffff', 1.2]].forEach(([c, k]) => { g.strokeStyle = c; g.lineWidth = k * sc; g.beginPath(); g.arc(cx + face * 2 * sc, y0, 10.5 * sc, face > 0 ? -1.15 : Math.PI - .35, face > 0 ? .35 : Math.PI + 1.15); g.stroke(); });
+    return;
+  }
+  const X = hq(g, cx - w / 2), Y = hq(g, fy - h); g.drawImage(im, X, Y, w, h);
+}
+(() => { const st = document.createElement('style'); st.textContent = `.lkb{display:inline-block;width:48px;height:48px;flex:none;background:center/100% 100% no-repeat;image-rendering:pixelated;font-style:normal;text-align:center;line-height:48px;font-size:28px}
+.lbp{position:relative;padding-left:62px;min-width:0;box-sizing:border-box;min-height:72px;display:flex;flex-direction:column;justify-content:center}.lbp>.lkb{position:absolute;left:8px;top:50%;margin-top:-24px}.lbp .lbn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lobby{display:flex;flex-direction:column;max-height:calc(100vh - 12px);box-sizing:border-box}.lobby>*{flex:none}.lobby>.lbchat{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}.lobby .lblog{flex:0 1 150px;height:auto;min-height:50px}.lobby .lbin{flex:none}
+@media (max-height:660px){.lobby{padding:10px 24px}.lobby h2{margin-bottom:6px}.lobby .lbp{min-height:60px;padding-top:4px;padding-bottom:4px}.lobby .lbplayers{margin-bottom:6px;gap:8px}.lobby .lbbtns{margin-top:8px}.lobby p{margin-top:6px;margin-bottom:4px}}
+.bmpl{position:relative}.bmpl>.lkb{position:absolute;right:3px;top:3px;width:36px;height:36px;line-height:36px;font-size:22px}.bmpl>.lkb+b{display:block;padding-right:34px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bbwrap .tbname,#bbwrap .tbname{align-items:center}#bbwrap .tbname span{padding-bottom:0}.xqtop1>.lkb{width:44px;height:44px;line-height:44px;margin-left:-4px}`; document.head.appendChild(st); })();
 function tbHero(cv, look, face, atk) {
   if (!cv || typeof heroSprites !== 'function') return;
   const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height);
@@ -12972,8 +13004,9 @@ function tbPlay(o) {
     const center = el => { const a = el.getBoundingClientRect(), w = $('tbwrap').getBoundingClientRect(); return [a.left - w.left + a.width / 2, a.top - w.top + a.height / 2]; };
     const beam = (from, to, n) => { const [x0, y0] = center(from), [x1, y1] = center(to); beams.push({ x0, y0, x1, y1, t: 0, n }); };
     // 雙方的小勇者（對手用不一樣的造型，比較好認）
-    const myLook = lookCode(), opLook = (o.opLook != null ? o.opLook : (myLook + 1) % 4) | 0, swingT = {};
-    const hero = (who, atk) => tbHero($(who === 'me' ? 'tbHeroMe' : 'tbHeroOp'), who === 'me' ? myLook : opLook, who === 'me' ? 1 : -1, atk);
+    const myLook = lookCode(), swingT = {}; let opLook = o.mode === 'net' ? lkv(o.opLook) : (myLook + 1) % 4;   // 連線時用對手傳來的真正造型
+    const setOpLook = v => { const k = lkv(v); if (k != null && k !== opLook) { opLook = k; hero('op', false); } };
+    const hero = (who, atk) => who === 'op' && opLook == null ? 0 : tbHero($(who === 'me' ? 'tbHeroMe' : 'tbHeroOp'), who === 'me' ? myLook : opLook, who === 'me' ? 1 : -1, atk);
     const swing = who => { if (sprint) return; hero(who, true); clearTimeout(swingT[who]); swingT[who] = setTimeout(() => !ended && hero(who, false), 260); };
     if (!sprint) { hero('me', false); hero('op', false); }
     // 自己
@@ -13008,7 +13041,7 @@ function tbPlay(o) {
       cpu = tbCpu(op1, o.level);
     }
     if (o.mode === 'net') {
-      o.net.onSnap = s => { opSnap = s; };
+      o.net.onSnap = s => { opSnap = s; setOpLook(s.lk); }; if (o.net.seen) o.net.onSnap(o.net.opp);
       o.net.onAttack = n => { swing('op'); me1.receive(n); };
       o.net.onFx = d => { if (d.label) pop($('tbOpPop'), d.label, d.big ? 'big' : ''); if (d.ko) pop($('tbOpPop'), '當機！', 'ko'); if (d.rows) opV.flash(d.rows); if (d.bombs && d.bombs.length) opV.boom(d.bombs); };
       o.net.onLeave = done => { if (ended) return; if (done) { finish('time'); return; } pop($('tbPop'), '對手離開了', 'big'); finish('leave'); };
@@ -13419,7 +13452,7 @@ function pvScene(cv) {
   h.fillStyle = '#1a1020'; h.fillRect(PV.HALF - 10, 170, 20, 18); h.fillStyle = '#e04f3f'; h.fillRect(PV.HALF - 8, 172, 16, 14); h.fillStyle = '#ff8a7a'; h.fillRect(PV.HALF - 8, 172, 16, 4);
   const clouds = [[30, 40, 0.3], [180, 22, 0.18], [300, 70, 0.25], [400, 30, 0.12]];
   const V = {
-    fx: [], trail: [],
+    fx: [], trail: [], looks: [null, null],
     draw(s, flip, dt) {
       hd(g, PV.W, 304);
       g.save();
@@ -13429,12 +13462,13 @@ function pvScene(cv) {
       clouds.forEach(([x, y, v]) => { const cx = ((x + t * v * 20) % (PV.W + 80)) - 40; g.fillStyle = '#ffffff'; g.fillRect(cx, y, 40, 8); g.fillRect(cx + 8, y - 6, 22, 6); g.fillRect(cx - 6, y + 4, 52, 6); });
       // 影子
       g.fillStyle = 'rgba(80,50,20,.25)';
-      s.p.forEach(p => g.fillRect(p.x - 20, 272, 40, 6));
+      s.p.forEach((p, i) => { g.fillStyle = V.looks[i] == null ? 'rgba(80,50,20,.25)' : i ? 'rgba(58,111,216,.75)' : 'rgba(224,79,63,.75)'; g.fillRect(p.x - 20, 272, 40, 6); }); g.fillStyle = 'rgba(80,50,20,.25)';   // 有造型的玩家：腳下用隊伍顏色
       g.fillRect(s.b.x - 14, 274, 28, 4);
       // 人
       s.p.forEach((p, i) => {
         const pose = s.over >= 0 ? (s.over === i ? 'win' : 'stand') : p.st === 3 ? 'dive' : p.st === 4 ? 'lie' : p.st === 2 ? 'hit' : p.st === 1 ? 'jump' : (p.fr >> 2) & 1 ? 'walk' : 'stand';
         const face = p.st >= 3 ? p.dive : (i ? -1 : 1);
+        if (V.looks[i] != null) return lkDraw(g, V.looks[i], pose, p.x, p.y + 28 + (pose === 'win' && (performance.now() / 250 | 0) % 2 ? -6 : 0), face, 3);
         pvDrawHero(g, pose, p.x, p.y + (pose === 'win' && (performance.now() / 250 | 0) % 2 ? -6 : 0), face, i ? ['#3a6fd8', '#24468c'] : ['#e04f3f', '#9c2a22']);
       });
       // 殺球殘影
@@ -13508,7 +13542,7 @@ function pvPlay(o) {
     const cv = $('pvC');
     const fit = () => { const k = Math.min((innerWidth - 40) / PV.W, (innerHeight - 130) / 304); cv.style.width = Math.floor(PV.W * k) + 'px'; cv.style.height = Math.floor(304 * k) + 'px'; };
     fit(); addEventListener('resize', fit);
-    const V = pvScene(cv);
+    const V = pvScene(cv); V.looks = net ? (side ? [lkv(o.opLook), lookCode()] : [lookCode(), lkv(o.opLook)]) : [lookCode(), null];
     const seed = o.seed || ((Math.random() * 1e9) | 0);
     let S = pvNew(seed), ended = false, raf = 0, awaySec = 0;
     const msg = (t, ms = 900) => { const m = $('pvMsg'); m.textContent = t; m.className = 'pvmsg on'; clearTimeout(m._t); if (ms) m._t = setTimeout(() => m.className = 'pvmsg', ms); };
@@ -13807,7 +13841,7 @@ function sgPlay(o) {
   return new Promise(res => {
     const net = o.mode === 'net', side = net ? o.side : 0, flip = side === 0;   // 自己永遠畫在右邊
     const names = net ? (side ? [o.opName, me.name] : [me.name, o.opName]) : [me.name, '電腦'];
-    const st = sgNew(o.seed || ((Math.random() * 1e9) | 0));
+    const st = sgNew(o.seed || ((Math.random() * 1e9) | 0)), looks = net ? (side ? [lkv(o.opLook), lookCode()] : [lookCode(), lkv(o.opLook)]) : [lookCode(), null];
     $('ov').innerHTML = `<div class="pvwrap px" id="sgwrap">
       <div class="sgtop">
         <div class="sghp l"><b style="color:${flip ? '#9ac0ff' : '#ff9a8a'}">${esc(names[flip ? 1 : 0])}</b><div class="sgbar"><i id="sgHp0"></i></div><span id="sgHpT0"></span></div>
@@ -13858,7 +13892,8 @@ function sgPlay(o) {
       st.p.forEach((p, k) => {
         const who = sgWho(st);
         const pose = disp.over >= 0 && disp.over < 2 ? (disp.over === k ? 'win' : 'lie') : (anim && anim.who === k && anim.t < 12) ? 'hit' : disp.hp[k] <= 0 ? 'lie' : 'stand';
-        pvDrawHero(g, pose, p.x, SG_PY + (pose === 'lie' ? 4 : 0), k ? -1 : 1, team[k], 3);
+        if (looks[k] != null) { g.fillStyle = team[k][0]; g.fillRect(p.x - 16, SG.GROUND, 32, 4); lkDraw(g, looks[k], pose, p.x, SG_PY + 21 + (pose === 'lie' ? 4 : 0), k ? -1 : 1, 2.5); }
+        else pvDrawHero(g, pose, p.x, SG_PY + (pose === 'lie' ? 4 : 0), k ? -1 : 1, team[k], 3);
         if (phase === 'aim' && who === k && disp.over < 0) { g.fillStyle = '#ffe14a'; g.fillRect(p.x - 4, SG_PY - 46 + Math.sin(t * 6) * 3, 8, 8); g.fillRect(p.x - 2, SG_PY - 38 + Math.sin(t * 6) * 3, 4, 4); }
       });
       // 瞄準線（自己的拉線、對手的瞄準）
@@ -14293,11 +14328,11 @@ function bbPlay(o) {
     const net = o.mode === 'net';
     const k = Math.max(.9, Math.min(1.5, (innerHeight - 150) / BB.H));
     $('ov').innerHTML = `<div class="tbwrap px" id="bbwrap"><canvas class="tbfx" id="bbfx"></canvas>
-      <div class="tbmain"><div class="tbname">${esc(me.name)}</div><div class="tbfield bbfield"><div class="tbmeter"><i id="bbMeter"></i></div><canvas id="bbMe"></canvas><div class="tbpop" id="bbPop"></div></div></div>
+      <div class="tbmain"><div class="tbname">${lkBox(lookCode())}<span>${esc(me.name)}</span></div><div class="tbfield bbfield"><div class="tbmeter"><i id="bbMeter"></i></div><canvas id="bbMe"></canvas><div class="tbpop" id="bbPop"></div></div></div>
       <div class="tbside"><div class="tbstat" id="bbStatL"></div></div>
       <div class="tbmid"><div class="tbvs">VS</div><button class="pbtn small gray" id="bbQuit">離開</button></div>
       <div class="tbside"><div class="tbstat" id="bbStatR"></div></div>
-      <div class="tbmain op"><div class="tbname">${esc(o.opName || '電腦')}</div><div class="tbfield bbfield"><div class="tbmeter"><i id="bbOpMeter"></i></div><canvas id="bbOp"></canvas><div class="tbpop" id="bbOpPop"></div></div></div>
+      <div class="tbmain op"><div class="tbname">${lkBox(o.opLook, !net)}<span>${esc(o.opName || '電腦')}</span></div><div class="tbfield bbfield"><div class="tbmeter"><i id="bbOpMeter"></i></div><canvas id="bbOp"></canvas><div class="tbpop" id="bbOpPop"></div></div></div>
       <div class="tbcount" id="bbCount"></div></div>`;
     const fxc = $('bbfx'), fg = fxc.getContext('2d'), beams = [];
     const fit = () => { const r = $('bbwrap').getBoundingClientRect(); fxc.width = r.width; fxc.height = r.height; };
@@ -14779,8 +14814,9 @@ function bmScene(cv, map = 0) {
   // 地板和磚塊先畫在一張底圖上，有變的格子才重畫
   const real = g, base = mkCanvas(BM.W * T, BM.H * T), bg = base.getContext('2d'), tkey = [];
   const layer = st => { g = bg; for (let y = 0; y < BM.H; y++) for (let x = 0; x < BM.W; x++) { const i = y * BM.W + x, k = st.g[i] === 1 ? 1 : st.g[i] === 2 ? 2 : st.tile[i] === 1 ? 3 : 0; if (tkey[i] !== k) { tkey[i] = k; tile(x, y, k); } } g = real; };
+  const hf = {};   // 每個人最後面向左邊還是右邊
   return (st, view) => {
-    const t = st.t, tf = t - 1 + (view && view.k != null ? view.k : 1); st0 = st;
+    const t = st.t, tf = t - 1 + (view && view.k != null ? view.k : 1), looks = (view && view.looks) || []; st0 = st;
     layer(st); hd(g, BM.W * T, BM.H * T); g.drawImage(base, 0, 0);
     for (let y = 0; y < BM.H; y++) for (let x = 0; x < BM.W; x++) {
       const i = y * BM.W + x;
@@ -14820,9 +14856,15 @@ function bmScene(cv, map = 0) {
     // 角色（依 y 排序）
     st.p.map((p, i) => [p, i]).sort((a, b) => a[0].y - b[0].y).forEach(([p, i]) => {
       const x = hq(g, p.x / BM.C * T), y = hq(g, p.y / BM.C * T);
-      if (p.alive) bmDrawBomber(g, x, y, i, p.face, p.walk);
-      else if (!p.left && t - p.dieT < 24) { const k = (t - p.dieT) / 24; if ((t >> 1) % 2) bmDrawBomber(g, x, y - k * 10, i, 2, 0, 1 - k); }
-      if (p.alive && view && view.me === i) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 5, y - 30); g.lineTo(x + 5, y - 30); g.lineTo(x, y - 24); g.fill(); }
+      const man = (yy, face, walk, al) => {
+        if (looks[i] == null) return bmDrawBomber(g, x, yy, i, face, walk, al);
+        if (face === 1) hf[i] = 1; else if (face === 3) hf[i] = -1;
+        if (al === 1) { g.strokeStyle = '#0b0716'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y + 11, 12, 5, 0, 0, Math.PI * 2); g.stroke(); g.strokeStyle = BM.COL[i]; g.lineWidth = 3; g.stroke(); }   // 腳下的圈＝座位顏色
+        g.globalAlpha = al; lkDraw(g, looks[i], walk && Math.floor(walk / 3) % 2 ? 'walk' : 'stand', x, yy + 13, hf[i] || (x < BM.W * T / 2 ? 1 : -1), 2); g.globalAlpha = 1;
+      };
+      if (p.alive) man(y, p.face, p.walk, 1);
+      else if (!p.left && t - p.dieT < 24) { const k = (t - p.dieT) / 24; if ((t >> 1) % 2) man(y - k * 10, 2, 0, 1 - k); }
+      if (p.alive && view && view.me === i) { const u = looks[i] == null ? 0 : 9; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 5, y - 30 - u); g.lineTo(x + 5, y - 30 - u); g.lineTo(x, y - 24 - u); g.fill(); }
     });
   };
 }
@@ -14874,7 +14916,7 @@ function bmPlay(o) {
     const net = o.mode === 'net';
     const roster = net ? o.roster : [{ n: me.name }].concat(Array.from({ length: o.bots }, () => ({ bot: 1, lv: o.level })));
     const mine = net ? o.mySlot : 0;
-    const names = roster.map((r, i) => r.bot ? `電腦${BM.CNAME[i]}` : r.n || '玩家');
+    const names = roster.map((r, i) => r.bot ? `電腦${BM.CNAME[i]}` : r.n || '玩家'), looks = roster.map((r, i) => r.bot ? null : i === mine ? lookCode() : lkv(r.lk));
     const map = o.map >= 0 ? o.map : Math.floor(Math.random() * BM.MAPS.length);
     let st = bmNew(net ? o.seed : (Math.random() * 1e9) | 0, roster, map);
     const T = BM_T, k = Math.max(1, Math.min(2, (innerHeight - 120) / (BM.H * T), (innerWidth - 300) / (BM.W * T)));
@@ -15023,11 +15065,11 @@ function bmPlay(o) {
       const dt = Math.min(.1, (ts - lastT) / 1000); lastT = ts;
       const now = Date.now(), target = Math.floor((now - startAt) / (1000 / BM.TPS));
       let evs = tick(now, target, dt, 6, true); lastFrameAt = performance.now();
-      { const k = started ? stepK(now, startAt, BM.TPS, cur) : 1; let D = mixP(hist.get(cur - 1), st, k, BM.C * .6); if (net) D = glide(D, mine, 5, BM.C * 1.5); draw(D, { me: mine, k }); }
+      { const k = started ? stepK(now, startAt, BM.TPS, cur) : 1; let D = mixP(hist.get(cur - 1), st, k, BM.C * .6); if (net) D = glide(D, mine, 5, BM.C * 1.5); draw(D, { me: mine, k, looks }); }
       // 側欄
       const left = Math.max(0, Math.ceil((BM.SD - st.t) / BM.TPS));
       setHTML('bmClock', st.t >= BM.SD ? '外圍縮小中！' : `外圍縮小倒數 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
-      const sideH = st.p.map((p, i) => `<div class="bmpl ${p.alive ? '' : 'dead'} ${i === mine ? 'me' : ''}" style="border-color:${BM.COL[i]}"><b style="color:${BM.COL[i]}">${esc(names[i])}${i === mine ? '（你）' : ''}</b><div>💎${p.nb} ⚡${p.fr} 👟${p.sp + 1}</div>${p.alive ? '' : `<div class="bmout">${p.left ? '離開了' : '出局'}</div>`}</div>`).join('');
+      const sideH = st.p.map((p, i) => `<div class="bmpl ${p.alive ? '' : 'dead'} ${i === mine ? 'me' : ''}" style="border-color:${BM.COL[i]}">${lkBox(looks[i], roster[i].bot)}<b style="color:${BM.COL[i]}">${esc(names[i])}${i === mine ? '（你）' : ''}</b><div>💎${p.nb} ⚡${p.fr} 👟${p.sp + 1}</div>${p.alive ? '' : `<div class="bmout">${p.left ? '離開了' : '出局'}</div>`}</div>`).join('');
       if (sideH !== lastSide) { lastSide = sideH; $('bmSide').innerHTML = sideH; }
       raf = requestAnimationFrame(frameSafe);
     };
@@ -15117,7 +15159,7 @@ const bmRoom = {
     for (let i = 0; i < 8 && !code; i++) {
       const c = String(1000 + Math.floor(Math.random() * 9000));
       let r;
-      try { r = await D.runTransaction(D.ref(db, `bm/rooms/${c}`), cur => (cur && cur.host) ? undefined : { host: uid, hn: me.name, st: 'lobby', round: 0, cpu: true, lv: 1, mp: 0, pl: { [uid]: { n: me.name, s: 0 } }, ts: Date.now() }); }
+      try { r = await D.runTransaction(D.ref(db, `bm/rooms/${c}`), cur => (cur && cur.host) ? undefined : { host: uid, hn: me.name, st: 'lobby', round: 0, cpu: true, lv: 1, mp: 0, pl: { [uid]: { n: me.name, s: 0, lk: lookCode() } }, ts: Date.now() }); }
       catch (e) { console.warn(e); return toast(`開房失敗（${e.code || e.message}），請老師確認已經部署`, 4000); }
       if (r.committed) code = c;
     }
@@ -15159,7 +15201,7 @@ const bmRoom = {
         const taken = Object.values(cur.pl).map(p => p.s);
         const s = [0, 1, 2, 3].find(k => !taken.includes(k));
         if (s === undefined) { why = '這個房間已經滿了（最多 4 人）'; return undefined; }
-        cur.pl[uid] = { n: me.name, s }; return cur;
+        cur.pl[uid] = { n: me.name, s, lk: lookCode() }; return cur;
       });
     } catch (e) { console.warn(e); return toast(`加入失敗（${e.code || e.message}）`, 4000); }
     const v = r.snapshot.val();
@@ -15171,7 +15213,7 @@ const bmRoom = {
   async loop(code, host, round) {
     const D = tbNet.D, db = tbNet.db, uid = tbNet.uid(), base = `bm/rooms/${code}`;
     // 斷線 15 秒內回來，房間還在（見 roomKeep）
-    const K = roomKeep(base, host, { has: v => !!(v.pl && v.pl[uid]), join: cur => { cur.pl = cur.pl || {}; if (cur.pl[uid]) return false; const taken = Object.values(cur.pl).map(p => p.s), s = [0, 1, 2, 3].find(k => !taken.includes(k)); if (s === undefined) return false; cur.pl[uid] = { n: me.name, s }; return true; },
+    const K = roomKeep(base, host, { has: v => !!(v.pl && v.pl[uid]), join: cur => { cur.pl = cur.pl || {}; if (cur.pl[uid]) return false; const taken = Object.values(cur.pl).map(p => p.s), s = [0, 1, 2, 3].find(k => !taken.includes(k)); if (s === undefined) return false; cur.pl[uid] = { n: me.name, s, lk: lookCode() }; return true; },
       arm: () => D.onDisconnect(D.ref(db, `${base}/pl/${uid}`)).remove() });
     let last = round;
     for (;;) {
@@ -15216,7 +15258,7 @@ const bmRoom = {
       $('lbSend').onclick = send; subs.push(chatGuard($('lbMsg'), $('lbSend'), log));
       $('lbMsg').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } });
       $('lbLeave').onclick = () => end(null);
-      const people = v => Object.entries(v.pl || {}).map(([u, p]) => ({ u, n: p.n, s: p.s, r: !!p.r })).sort((a, b) => a.s - b.s);
+      const people = v => Object.entries(v.pl || {}).map(([u, p]) => ({ u, n: p.n, s: p.s, r: !!p.r, lk: lkv(p.lk) })).sort((a, b) => a.s - b.s);
       const canStart = v => { const ps = people(v), others = ps.filter(p => p.u !== v.host); return others.every(p => p.r) && (ps.length >= 2 || v.cpu); };
       if (host) {
         $('lbOpt').innerHTML = `<label><input type="checkbox" id="lbCpu"> 🤖 電腦補位（空位由電腦加入）</label>
@@ -15230,7 +15272,7 @@ const bmRoom = {
       else $('lbStart').onclick = async () => {
         if (!room || !canStart(room) || busy) return;
         busy = true; $('lbStart').disabled = true; $('lbTip').textContent = '準備開始……';
-        const ps = people(room), roster = ps.map(p => ({ u: p.u, n: p.n }));
+        const ps = people(room), roster = ps.map(p => ({ u: p.u, n: p.n, lk: p.lk }));
         if (room.cpu) while (roster.length < 4) roster.push({ bot: 1, lv: room.lv || 0 });
         const round = (room.round || 0) + 1, start = tbNet.now() + 3500, seed = (Math.random() * 1e9) | 0;
         const map = room.mp >= 0 ? room.mp : Math.floor(Math.random() * BM.MAPS.length);
@@ -15249,8 +15291,8 @@ const bmRoom = {
         if (!host && !(v.pl && v.pl[uid])) return;   // 自己斷線被拿掉：會自動補回去
         room = v;
         const ps = people(v), bots = v.cpu ? 4 - ps.length : 0;
-        let html = ps.map((p, i) => `<div class="lbp" style="border-color:${BM.COL[i]}"><div class="lbn" style="color:${BM.COL[i]}">${p.u === v.host ? '👑 ' : ''}${esc(p.n)}</div><div class="lbs ${p.u === v.host || p.r ? 'on' : ''}">${p.u === v.host ? '房主' : p.r ? '✅ 準備好了' : '還沒準備'}</div></div>`).join('');
-        for (let i = ps.length; i < 4; i++) html += i < ps.length + bots ? `<div class="lbp" style="border-color:${BM.COL[i]}"><div class="lbn" style="color:${BM.COL[i]}">🤖 電腦${BM.CNAME[i]}</div><div class="lbs on">${['新手', '普通', '高手'][v.lv || 0]}</div></div>` : '<div class="lbp"><div class="lbn wait">空位</div><div class="lbs">等朋友加入</div></div>';
+        let html = ps.map((p, i) => `<div class="lbp" style="border-color:${BM.COL[i]}">${lkBox(p.lk)}<div class="lbn" style="color:${BM.COL[i]}">${p.u === v.host ? '👑 ' : ''}${esc(p.n)}</div><div class="lbs ${p.u === v.host || p.r ? 'on' : ''}">${p.u === v.host ? '房主' : p.r ? '✅ 準備好了' : '還沒準備'}</div></div>`).join('');
+        for (let i = ps.length; i < 4; i++) html += i < ps.length + bots ? `<div class="lbp" style="border-color:${BM.COL[i]}">${lkBox(null, 1)}<div class="lbn" style="color:${BM.COL[i]}">電腦${BM.CNAME[i]}</div><div class="lbs on">${['新手', '普通', '高手'][v.lv || 0]}</div></div>` : '<div class="lbp"><div class="lbn wait">空位</div><div class="lbs">等朋友加入</div></div>';
         $('lbPs').innerHTML = html;
         if (host) {
           $('lbCpu').checked = !!v.cpu; $('lbLv').value = String(v.lv || 0); $('lbLv').disabled = !v.cpu; $('lbMap').value = String(v.mp == null ? 0 : v.mp);
@@ -15273,7 +15315,7 @@ const bmRoom = {
   const st = document.createElement('style');
   st.textContent = `
 .bmwrap{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:14px;background:#120d1c}
-.bmside{display:flex;flex-direction:column;gap:8px;width:150px}
+.bmside{display:flex;flex-direction:column;gap:8px;width:176px}
 .bmpl{border:3px solid;background:#fff8e6;padding:6px 8px;font-size:14px;line-height:1.5}.bmpl b{font-size:16px}.bmpl.me{box-shadow:0 0 0 3px #fff}.bmpl.dead{opacity:.45}.bmout{color:#c43e1c;font-weight:900}
 .bmstage{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
 .bmmap{background:#ffd23f;color:#3a2a1a;padding:1px 8px;border:2px solid #0b0716}.bmtop{display:flex;gap:12px;align-items:center;color:#fff;font-weight:900;font-size:16px}
@@ -15524,7 +15566,7 @@ function skPlay(o) {
     const net = o.mode === 'net';
     const roster = net ? o.roster : [{ n: me.name }].concat(Array.from({ length: o.bots }, () => ({ bot: 1, lv: o.level })));
     const mine = net ? o.mySlot : 0;
-    const names = roster.map((r, i) => r.bot ? `電腦${SK.CNAME[i]}` : r.n || '玩家');
+    const names = roster.map((r, i) => r.bot ? `電腦${SK.CNAME[i]}` : r.n || '玩家'), looks = roster.map((r, i) => r.bot ? null : i === mine ? lookCode() : lkv(r.lk));
     const q = o.q || 0, Q = SK.Q[q];
     let st = skNew(net ? o.seed : (Math.random() * 1e9) | 0, roster, q);
     const k = Math.min(1.2, (innerHeight - 110) / (SK.H * SK.C), (innerWidth - 330) / (SK.W * SK.C));
@@ -15677,7 +15719,7 @@ function skPlay(o) {
       // 側欄
       const left = Math.max(0, Math.ceil((SK.TIME - st.t) / SK.TPS));
       setHTML('skClock', `⏰ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
-      const sideH = st.p.map((p, i) => { const W = Q.words[p.w]; return `<div class="bmpl skpl ${i === mine ? 'me' : ''}" style="border-color:${SK.COL[i]}"><b style="color:${SK.COL[i]}">${esc(names[i])}${i === mine ? '（你）' : ''}</b>
+      const sideH = st.p.map((p, i) => { const W = Q.words[p.w]; return `<div class="bmpl skpl ${i === mine ? 'me' : ''}" style="border-color:${SK.COL[i]}">${lkBox(looks[i], roster[i].bot)}<b style="color:${SK.COL[i]}">${esc(names[i])}${i === mine ? '（你）' : ''}</b>
         <div class="skw">${W.s.map((c, j) => `<i class="${j < p.k ? 'ok' : j === p.k ? 'nx' : ''}">${esc(c)}</i>`).join('')}</div><div class="skm">${Q.en ? esc(W.m) : esc(W.w)}</div>
         <div class="sks">⭐ ${p.sc} 分　📏 ${p.b.length}${p.stun ? '　<b class="bmout">暈倒了</b>' : ''}</div></div>`; }).join('');
       if (sideH !== lastSide) { lastSide = sideH; $('skSide').innerHTML = sideH; }
@@ -15729,7 +15771,7 @@ const skRoom = {
     for (let i = 0; i < 8 && !code; i++) {
       const c = String(1000 + Math.floor(Math.random() * 9000));
       let r;
-      try { r = await D.runTransaction(D.ref(db, `sk/rooms/${c}`), cur => (cur && cur.host) ? undefined : { host: uid, hn: me.name, st: 'lobby', round: 0, cpu: true, lv: 1, q: skQDefault(), pl: { [uid]: { n: me.name, s: 0 } }, ts: Date.now() }); }
+      try { r = await D.runTransaction(D.ref(db, `sk/rooms/${c}`), cur => (cur && cur.host) ? undefined : { host: uid, hn: me.name, st: 'lobby', round: 0, cpu: true, lv: 1, q: skQDefault(), pl: { [uid]: { n: me.name, s: 0, lk: lookCode() } }, ts: Date.now() }); }
       catch (e) { console.warn(e); return toast(`開房失敗（${e.code || e.message}），請老師確認已經部署`, 4000); }
       if (r.committed) code = c;
     }
@@ -15771,7 +15813,7 @@ const skRoom = {
         const taken = Object.values(cur.pl).map(p => p.s);
         const s = [0, 1, 2, 3].find(k => !taken.includes(k));
         if (s === undefined) { why = '這個房間已經滿了（最多 4 人）'; return undefined; }
-        cur.pl[uid] = { n: me.name, s }; return cur;
+        cur.pl[uid] = { n: me.name, s, lk: lookCode() }; return cur;
       });
     } catch (e) { console.warn(e); return toast(`加入失敗（${e.code || e.message}）`, 4000); }
     const v = r.snapshot.val();
@@ -15783,7 +15825,7 @@ const skRoom = {
   async loop(code, host, round) {
     const D = tbNet.D, db = tbNet.db, uid = tbNet.uid(), base = `sk/rooms/${code}`;
     // 斷線 15 秒內回來，房間還在（見 roomKeep）
-    const K = roomKeep(base, host, { has: v => !!(v.pl && v.pl[uid]), join: cur => { cur.pl = cur.pl || {}; if (cur.pl[uid]) return false; const taken = Object.values(cur.pl).map(p => p.s), s = [0, 1, 2, 3].find(k => !taken.includes(k)); if (s === undefined) return false; cur.pl[uid] = { n: me.name, s }; return true; },
+    const K = roomKeep(base, host, { has: v => !!(v.pl && v.pl[uid]), join: cur => { cur.pl = cur.pl || {}; if (cur.pl[uid]) return false; const taken = Object.values(cur.pl).map(p => p.s), s = [0, 1, 2, 3].find(k => !taken.includes(k)); if (s === undefined) return false; cur.pl[uid] = { n: me.name, s, lk: lookCode() }; return true; },
       arm: () => D.onDisconnect(D.ref(db, `${base}/pl/${uid}`)).remove() });
     let last = round;
     for (;;) {
@@ -15828,7 +15870,7 @@ const skRoom = {
       $('lbSend').onclick = send; subs.push(chatGuard($('lbMsg'), $('lbSend'), log));
       $('lbMsg').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } });
       $('lbLeave').onclick = () => end(null);
-      const people = v => Object.entries(v.pl || {}).map(([u, p]) => ({ u, n: p.n, s: p.s, r: !!p.r })).sort((a, b) => a.s - b.s);
+      const people = v => Object.entries(v.pl || {}).map(([u, p]) => ({ u, n: p.n, s: p.s, r: !!p.r, lk: lkv(p.lk) })).sort((a, b) => a.s - b.s);
       const canStart = v => { const ps = people(v), others = ps.filter(p => p.u !== v.host); return others.every(p => p.r) && (ps.length >= 2 || v.cpu); };
       if (host) {
         $('lbOpt').innerHTML = `<label><input type="checkbox" id="lbCpu"> 🤖 電腦補位（空位由電腦加入）</label>
@@ -15842,7 +15884,7 @@ const skRoom = {
       else $('lbStart').onclick = async () => {
         if (!room || !canStart(room) || busy) return;
         busy = true; $('lbStart').disabled = true; $('lbTip').textContent = '準備開始……';
-        const ps = people(room), roster = ps.map(p => ({ u: p.u, n: p.n }));
+        const ps = people(room), roster = ps.map(p => ({ u: p.u, n: p.n, lk: p.lk }));
         if (room.cpu) while (roster.length < 4) roster.push({ bot: 1, lv: room.lv || 0 });
         const round = (room.round || 0) + 1, start = tbNet.now() + 3500, seed = (Math.random() * 1e9) | 0;
         const q = room.q || 0;
@@ -15861,8 +15903,8 @@ const skRoom = {
         if (!host && !(v.pl && v.pl[uid])) return;   // 自己斷線被拿掉：會自動補回去
         room = v;
         const ps = people(v), bots = v.cpu ? 4 - ps.length : 0;
-        let html = ps.map((p, i) => `<div class="lbp" style="border-color:${SK.COL[i]}"><div class="lbn" style="color:${SK.COL[i]}">${p.u === v.host ? '👑 ' : ''}${esc(p.n)}</div><div class="lbs ${p.u === v.host || p.r ? 'on' : ''}">${p.u === v.host ? '房主' : p.r ? '✅ 準備好了' : '還沒準備'}</div></div>`).join('');
-        for (let i = ps.length; i < 4; i++) html += i < ps.length + bots ? `<div class="lbp" style="border-color:${SK.COL[i]}"><div class="lbn" style="color:${SK.COL[i]}">🤖 電腦${SK.CNAME[i]}</div><div class="lbs on">${['新手', '普通', '高手'][v.lv || 0]}</div></div>` : '<div class="lbp"><div class="lbn wait">空位</div><div class="lbs">等朋友加入</div></div>';
+        let html = ps.map((p, i) => `<div class="lbp" style="border-color:${SK.COL[i]}">${lkBox(p.lk)}<div class="lbn" style="color:${SK.COL[i]}">${p.u === v.host ? '👑 ' : ''}${esc(p.n)}</div><div class="lbs ${p.u === v.host || p.r ? 'on' : ''}">${p.u === v.host ? '房主' : p.r ? '✅ 準備好了' : '還沒準備'}</div></div>`).join('');
+        for (let i = ps.length; i < 4; i++) html += i < ps.length + bots ? `<div class="lbp" style="border-color:${SK.COL[i]}">${lkBox(null, 1)}<div class="lbn" style="color:${SK.COL[i]}">電腦${SK.CNAME[i]}</div><div class="lbs on">${['新手', '普通', '高手'][v.lv || 0]}</div></div>` : '<div class="lbp"><div class="lbn wait">空位</div><div class="lbs">等朋友加入</div></div>';
         $('lbPs').innerHTML = html;
         if (host) {
           $('lbCpu').checked = !!v.cpu; $('lbLv').value = String(v.lv || 0); $('lbLv').disabled = !v.cpu; $('lbQ').value = String(v.q || 0);
@@ -17694,7 +17736,7 @@ function mzPlay(o) {
       const left = Math.max(0, Math.ceil((MZ.TIME - st.t) / MZ.TPS));
       setHTML('mzClock', `⏰ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
       setHTML('mzX2', st.t > MZ.TIME - MZ.LAST && st.over === -1 ? '最後 30 秒：分數 ×2！' : '');
-      const card = i => { const p = st.p[i]; return `<div class="bmpl mzpl ${i === mine ? 'me' : ''}" style="border-color:${mzCol(st, i)}"><b style="color:${mzCol(st, i)}">${esc(names[i])}${i === mine ? '（你）' : ''}</b>
+      const card = i => { const p = st.p[i]; return `<div class="bmpl mzpl ${i === mine ? 'me' : ''}" style="border-color:${mzCol(st, i)}">${lkBox(roster[i].lk)}<b style="color:${mzCol(st, i)}">${esc(names[i])}${i === mine ? '（你）' : ''}</b>
         <div class="sks">⭐ ${p.sc} 分　被包住 ${p.hit} 次</div><div class="mzst">${p.out ? '<b class="bmout">離開了</b>' : p.trap ? '<b class="bmout">在泡泡裡</b>' : p.inv ? '保護中' : ''}</div></div>`; };
       const sideH = tm ? [0, 1].map(t => { const ids = st.p.map((p, i) => i).filter(i => mzTeam(st, i) === t); return `<div class="mzteam" style="color:${MZ.TCOL[t]}">${MZ.TNAME[t]}　${ids.reduce((s, i) => s + st.p[i].sc, 0)} 分${mzTeam(st, mine) === t ? '（你的隊）' : ''}</div>` + ids.map(card).join(''); }).join('')
         : st.p.map((p, i) => card(i)).join('');
@@ -17886,8 +17928,8 @@ const mzRoom = {
         room = v;
         const ps = people(v), bots = v.cpu ? 4 - ps.length : 0, CC = v.tm ? MZ.TCOL : MZ.COL;
         const tag = i => v.tm ? `<div class="lbs" style="color:${MZ.TCOL[i === 0 || i === 3 ? 0 : 1]}">${MZ.TNAME[i === 0 || i === 3 ? 0 : 1]}</div>` : '';
-        let html = ps.map((p, i) => `<div class="lbp" style="border-color:${CC[i]}"><div class="lbn" style="color:${CC[i]}">${p.u === v.host ? '👑 ' : ''}${esc(p.n)}</div>${tag(i)}<div class="lbs ${p.u === v.host || p.r ? 'on' : ''}">${p.u === v.host ? '房主' : p.r ? '✅ 準備好了' : '還沒準備'}</div></div>`).join('');
-        for (let i = ps.length; i < 4; i++) html += i < ps.length + bots ? `<div class="lbp" style="border-color:${CC[i]}"><div class="lbn" style="color:${CC[i]}">🤖 電腦${MZ.CNAME[i]}</div>${tag(i)}<div class="lbs on">${['新手', '普通', '高手'][v.lv || 0]}</div></div>` : `<div class="lbp"><div class="lbn wait">空位</div>${tag(i)}<div class="lbs">等朋友加入</div></div>`;
+        let html = ps.map((p, i) => `<div class="lbp" style="border-color:${CC[i]}">${lkBox(p.lk)}<div class="lbn" style="color:${CC[i]}">${p.u === v.host ? '👑 ' : ''}${esc(p.n)}</div>${tag(i)}<div class="lbs ${p.u === v.host || p.r ? 'on' : ''}">${p.u === v.host ? '房主' : p.r ? '✅ 準備好了' : '還沒準備'}</div></div>`).join('');
+        for (let i = ps.length; i < 4; i++) html += i < ps.length + bots ? `<div class="lbp" style="border-color:${CC[i]}">${lkBox(null, 1)}<div class="lbn" style="color:${CC[i]}">電腦${MZ.CNAME[i]}</div>${tag(i)}<div class="lbs on">${['新手', '普通', '高手'][v.lv || 0]}</div></div>` : `<div class="lbp"><div class="lbn wait">空位</div>${tag(i)}<div class="lbs">等朋友加入</div></div>`;
         $('lbPs').innerHTML = html;
         if (host) {
           $('lbCpu').checked = !!v.cpu; $('lbLv').value = String(v.lv || 0); $('lbLv').disabled = !v.cpu; $('lbTm').value = String(v.tm || 0); $('lbMp').value = String(v.mp == null ? -1 : v.mp);
@@ -18773,7 +18815,7 @@ const smRoom = {
   async loop(code, host, round) {
     const D = tbNet.D, db = tbNet.db, uid = tbNet.uid(), base = `sm/rooms/${code}`;
     // 斷線 15 秒內回來，房間還在（見 roomKeep）
-    const K = roomKeep(base, host, { has: v => !!(v.pl && v.pl[uid]), join: cur => { cur.pl = cur.pl || {}; if (cur.pl[uid]) return false; const taken = Object.values(cur.pl).map(p => p.s), s = [0, 1, 2, 3].find(k => !taken.includes(k)); if (s === undefined) return false; cur.pl[uid] = { n: me.name, s }; return true; },
+    const K = roomKeep(base, host, { has: v => !!(v.pl && v.pl[uid]), join: cur => { cur.pl = cur.pl || {}; if (cur.pl[uid]) return false; const taken = Object.values(cur.pl).map(p => p.s), s = [0, 1, 2, 3].find(k => !taken.includes(k)); if (s === undefined) return false; cur.pl[uid] = { n: me.name, s, w: smMyWeap(), lk: lookCode() }; return true; },
       arm: () => D.onDisconnect(D.ref(db, `${base}/pl/${uid}`)).remove() });
     let last = round;
     for (;;) {
@@ -18857,8 +18899,8 @@ const smRoom = {
         if (!host && !(v.pl && v.pl[uid])) return;   // 自己斷線被拿掉：會自動補回去
         room = v;
         const ps = people(v), bots = v.cpu ? 4 - ps.length : 0;
-        let html = ps.map((p, i) => `<div class="lbp" style="border-color:${SM.COL[i]}"><div class="lbn" style="color:${SM.COL[i]}">${p.u === v.host ? '👑 ' : ''}${esc(p.n)}</div><div class="lbs ${p.u === v.host || p.r ? 'on' : ''}">${SM.WEAP[p.w].n}・${p.u === v.host ? '房主' : p.r ? '✅ 準備好了' : '還沒準備'}</div></div>`).join('');
-        for (let i = ps.length; i < 4; i++) html += i < ps.length + bots ? `<div class="lbp" style="border-color:${SM.COL[i]}"><div class="lbn" style="color:${SM.COL[i]}">🤖 電腦${SM.CNAME[i]}</div><div class="lbs on">${['新手', '普通', '高手'][v.lv || 0]}</div></div>` : '<div class="lbp"><div class="lbn wait">空位</div><div class="lbs">等朋友加入</div></div>';
+        let html = ps.map((p, i) => `<div class="lbp" style="border-color:${SM.COL[i]}">${lkBox(p.lk)}<div class="lbn" style="color:${SM.COL[i]}">${p.u === v.host ? '👑 ' : ''}${esc(p.n)}</div><div class="lbs ${p.u === v.host || p.r ? 'on' : ''}">${SM.WEAP[p.w].n}・${p.u === v.host ? '房主' : p.r ? '✅ 準備好了' : '還沒準備'}</div></div>`).join('');
+        for (let i = ps.length; i < 4; i++) html += i < ps.length + bots ? `<div class="lbp" style="border-color:${SM.COL[i]}">${lkBox(null, 1)}<div class="lbn" style="color:${SM.COL[i]}">電腦${SM.CNAME[i]}</div><div class="lbs on">${['新手', '普通', '高手'][v.lv || 0]}</div></div>` : '<div class="lbp"><div class="lbn wait">空位</div><div class="lbs">等朋友加入</div></div>';
         $('lbPs').innerHTML = html;
         if (host) {
           $('lbCpu').checked = !!v.cpu; $('lbLv').value = String(v.lv || 0); $('lbLv').disabled = !v.cpu; $('lbMap').value = String(v.mp == null ? 0 : v.mp);
@@ -19275,6 +19317,7 @@ function xqGame(o) {
     const watch = o.mode === 'watch', net = o.mode === 'net' || watch, duo = o.mode === 'duo', mySide = watch || duo ? 0 : o.side != null ? o.side : Math.random() < .5 ? 0 : 1, flip = mySide === 1, tl = XQ.TIMES.includes(o.tl) ? o.tl : 45;
     const LVN = ['新手電腦', '普通電腦', '高手電腦'];
     const names = watch ? o.names : duo ? ['紅方', '藍方'] : net ? (mySide ? [o.opName || '對手', me.name] : [me.name, o.opName || '對手']) : mySide ? [LVN[o.level || 0], me.name] : [me.name, LVN[o.level || 0]];
+    const lkB = s => watch ? lkBox((o.looks || [])[s]) : duo ? '' : net ? lkBox(s === mySide ? lookCode() : o.opLook) : lkBox(lookCode(), s !== mySide);   // 兩邊玩家的造型
     const human = s => !watch && (duo || s === mySide);           // 這一方是不是在這台電腦上用滑鼠下
     const st = xqNew(), bottom = flip ? 1 : 0;
     $('ov').innerHTML = `<div class="pvwrap px" id="xqwrap"><div class="xqrow">
@@ -19288,7 +19331,7 @@ function xqGame(o) {
     const msg = (t, ms = 1000) => { const m = $('xqMsg'); m.textContent = t; m.className = 'pvmsg on'; clearTimeout(m._t); if (ms) m._t = setTimeout(() => m.className = 'pvmsg', ms); };
     const icon = s => xqPieceImg(s ? 'k' : 'K', 18).toDataURL();
     for (let s = 0; s < 2; s++) $('xqCard' + s).innerHTML = `<div class="xqtop1"><img src="${icon(s)}" alt=""><div class="xqn"><b style="color:${XQ_TEAM[s].ring}">${esc(names[s])}</b><span>${s ? '藍方・後走' : '紅方・先走'}</span>
-      <div class="xqbar"><i id="xqBar${s}"></i></div><em id="xqSec${s}"></em></div></div><div class="xqcap" id="xqCap${s}"></div>`;
+      <div class="xqbar"><i id="xqBar${s}"></i></div><em id="xqSec${s}"></em></div>${lkB(s)}</div><div class="xqcap" id="xqCap${s}"></div>`;
     let capKey = -1, ended = false, phase = 'wait', sel = null, dots = [], last = null, anim = null, checkAt = null, turnT = 0, thinking = false, raf = 0, warned = false, away = 0;
     const frozen = () => net && (away > 0 || (!watch && tbNet.conn === false));
     const pend = {}, pendT = {}; let turnAt = o.turnAt || 0;   // turnAt：這一手從伺服器時間幾點開始算（觀戰、接回來時跟下棋的人同步）
@@ -19902,6 +19945,7 @@ function acGame(o) {
     const watch = o.mode === 'watch', net = o.mode === 'net' || watch, me0 = watch ? 0 : o.side != null ? o.side : Math.random() < .5 ? 0 : 1, tl = XQ.TIMES.includes(o.tl) ? o.tl : 45;
     const LVN = ['新手電腦', '普通電腦', '高手電腦'];
     const names = watch ? o.names : net ? (me0 ? [o.opName || '對手', me.name] : [me.name, o.opName || '對手']) : me0 ? [LVN[o.level || 0], me.name] : [me.name, LVN[o.level || 0]];
+    const lkB = s => watch ? lkBox((o.looks || [])[s]) : net ? lkBox(s === me0 ? lookCode() : o.opLook) : lkBox(lookCode(), s !== me0);   // 兩邊玩家的造型
     const st = acNew(net ? o.seed : null), flip = false;
     $('ov').innerHTML = `<div class="pvwrap px" id="xqwrap"><div class="xqrow">
       <div class="pvstage"><canvas id="acC" width="${ACB.W}" height="${ACB.H}"></canvas><div class="pvmsg" id="xqMsg"></div></div>
@@ -19913,7 +19957,7 @@ function acGame(o) {
     fit(); addEventListener('resize', fit);
     const msg = (t, ms = 1000) => { const m = $('xqMsg'); m.textContent = t; m.className = 'pvmsg on acmsg'; clearTimeout(m._t); if (ms) m._t = setTimeout(() => m.className = 'pvmsg acmsg', ms); };
     for (let s = 0; s < 2; s++) $('xqCard' + s).innerHTML = `<div class="xqtop1"><img id="acIc${s}" src="${acBackImg(AC_R).toDataURL()}" alt=""><div class="xqn"><b id="acNm${s}">${esc(names[s])}</b><span id="acCo${s}">${s ? '後手' : '先手'}・還沒決定顏色</span>
-      <div class="xqbar"><i id="xqBar${s}"></i></div><em id="xqSec${s}"></em></div></div><div class="xqcap" id="xqCap${s}"></div>`;
+      <div class="xqbar"><i id="xqBar${s}"></i></div><em id="xqSec${s}"></em></div>${lkB(s)}</div><div class="xqcap" id="xqCap${s}"></div>`;
     let capKey = -1, colKey = -1, ended = false, phase = 'wait', sel = null, dots = [], anim = null, turnT = 0, thinking = false, raf = 0, away = 0, endText = '';
     const frozen = () => net && (away > 0 || (!watch && tbNet.conn === false));
     const pend = {}, pendT = {}; let turnAt = o.turnAt || 0;   // turnAt：這一手從伺服器時間幾點開始算（觀戰、接回來時跟下棋的人同步）
@@ -20286,6 +20330,7 @@ function jqGame(o) {
     const watch = o.mode === 'watch', net = o.mode === 'net' || watch, mySide = watch ? 0 : o.side != null ? o.side : Math.random() < .5 ? 0 : 1, flip = mySide === 1, tl = XQ.TIMES.includes(o.tl) ? o.tl : 45;
     const LVN = ['新手電腦', '普通電腦', '高手電腦'];
     const names = watch ? o.names : net ? (mySide ? [o.opName || '對手', me.name] : [me.name, o.opName || '對手']) : mySide ? [LVN[o.level || 0], me.name] : [me.name, LVN[o.level || 0]];
+    const lkB = s => watch ? lkBox((o.looks || [])[s]) : net ? lkBox(s === mySide ? lookCode() : o.opLook) : lkBox(lookCode(), s !== mySide);   // 兩邊玩家的造型
     const st = jqNew(o.n), BD = jqBoard(st.n), bottom = mySide;
     $('ov').innerHTML = `<div class="pvwrap px" id="xqwrap"><div class="xqrow">
       <div class="pvstage"><canvas id="jqC" width="${JQB.W}" height="${JQB.H}"></canvas><div class="pvmsg" id="xqMsg"></div></div>
@@ -20297,7 +20342,7 @@ function jqGame(o) {
     fit(); addEventListener('resize', fit);
     const msg = (t, ms = 1000) => { const m = $('xqMsg'); m.textContent = t; m.className = 'pvmsg on acmsg'; clearTimeout(m._t); if (ms) m._t = setTimeout(() => m.className = 'pvmsg acmsg', ms); };
     for (let s = 0; s < 2; s++) $('xqCard' + s).innerHTML = `<div class="xqtop1"><img src="${jqGem(s, 18).toDataURL()}" alt=""><div class="xqn"><b style="color:${JQ_COL[s].l}">${esc(names[s])}</b><span>${s ? '藍色・後走' : '紅色・先走'}</span>
-      <div class="xqbar"><i id="xqBar${s}"></i></div><em id="xqSec${s}"></em></div></div><div class="jqhome" id="jqHome${s}"></div>`;
+      <div class="xqbar"><i id="xqBar${s}"></i></div><em id="xqSec${s}"></em></div>${lkB(s)}</div><div class="jqhome" id="jqHome${s}"></div>`;
     let homeKey = -1, ended = false, phase = 'wait', sel = null, dots = {}, lastPath = null, anim = null, turnT = 0, thinking = false, raf = 0, away = 0, endText = '';
     const frozen = () => net && (away > 0 || (!watch && tbNet.conn === false));
     const pend = {}, pendT = {}; let turnAt = o.turnAt || 0;   // turnAt：這一手從伺服器時間幾點開始算（觀戰、接回來時跟下棋的人同步）
