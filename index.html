@@ -4313,7 +4313,7 @@ function monStats(k) { return MONS[k]; }
 async function startBattle(m) {
   world.busy = true;
   if (typeof ZWOSS !== 'undefined' && ZWOSS[m.kind]) return startTrueBoss(m);   // 真王：動作戰
-  const M = finalBossStats(m.kind, monStats(m.kind));
+  const M = finalBossStats(m.kind, kidMon(monStats(m.kind)));
   // 稀有度：傳說 3%，黃金（一般地圖 6%，特殊地圖照地圖設定打六折），其他是一般怪
   // 第一次戰鬥（教學）一定是一般怪；3 級以前不會遇到傳說怪，免得新手被嚇到
   const first = !me.flags.tutBattle, roll = first ? 1 : Math.random();
@@ -4325,8 +4325,8 @@ async function startBattle(m) {
   if (canF && buffLeft('bell')) me.buff.bell--; if (mg > 1) me.buff.magnet--;
   const legend = !forbid && !M.boss && me.lv >= 3 && roll < .03 * mg;
   const elite = !forbid && (legend || (!M.boss && roll < (.03 + ((world.A && world.A.elite) ? world.A.elite * .6 : .06)) * mg));
-  const hp = Math.round(M.hp * (forbid ? 40 * (fl ? 2.3 : fg ? 1.6 : 1) : legend ? 2.3 : elite ? 1.6 : 1));
-  const st = B.st = { m, M, hp, max: hp, turn: 0, slow: 1, over: false, elite, legend, forbid, fg, fl, traits: MON_TRAITS[m.kind] || [], energy: (WEAPONS[me.eq] && WEAPONS[me.eq].perk === 'ready' ? 20 : 0) + petV('energy'), combo: 0, rage: false, atkBonus: forbid ? Math.round(M.atk * .8) + 5 + (fl ? 6 : fg ? 3 : 0) : legend ? 3 : elite ? 2 : 0 };
+  const hp = Math.round(M.hp * (forbid ? 40 * forbidHp(M) * (fl ? 2.3 : fg ? 1.6 : 1) : legend ? 2.3 : elite ? 1.6 : 1));
+  const st = B.st = { m, M, hp, max: hp, turn: 0, slow: 1, over: false, elite, legend, forbid, fg, fl, traits: MON_TRAITS[m.kind] || [], energy: (WEAPONS[me.eq] && WEAPONS[me.eq].perk === 'ready' ? 20 : 0) + petV('energy'), combo: 0, rage: false, atkBonus: forbid ? Math.round((M.atk0 || M.atk) * .8) + 5 + (fl ? 6 : fg ? 3 : 0) : legend ? 3 : elite ? 2 : 0 };
   if (M.grown) st.hp = Math.max(1, Math.round(hp * bossLeft(m.kind)));
   const name = (forbid ? (fl ? '😈禁忌傳說・' : fg ? '😈禁忌黃金・' : '😈禁忌') : legend ? '🌟傳說' : elite ? '✨黃金' : '') + M.n;
   st.name = name;
@@ -4413,6 +4413,7 @@ async function heroAttack(skill) {
   let perf;
   if (skill) { addStat('skills'); const S = (typeof skillOf === 'function' ? skillOf(wpn.kind) : SKILLS[wpn.kind]); st.energy = 0; updBars(); await say(`✨ 大絕招「${S.n}」！${S.how}！`, 1100); perf = await challenge(`✨ ${S.n}：${S.how}！`, S.w(), true); }
   else { const a = (typeof attackOf === 'function' ? attackOf(wpn.kind) : ATTACK[wpn.kind])(); perf = await challenge(a.t, a.w, true); }
+  (st.pfs = st.pfs || []).push(perf);
   let mult = (st.pow || 1) * (1 + petV('atk')); const notes = [];
   const mods = wpn.mods || [];
   if (M.weak === wpn.kind) { mult *= 1.5; notes.push('<b style="color:#ffe3a3">弱點攻擊！</b>'); }
@@ -4431,7 +4432,7 @@ async function heroAttack(skill) {
   if (wpn.perk === 'teach' && perf >= .99) { mult *= 1.1; notes.push('🏹 老師的叮嚀！'); }   // 節日武器的小加成（見 festw.js）：都只比同級武器好一點點
   if (perf >= .99) { st.combo++; if (st.combo > 1) { mult *= 1 + (wpn.kind === 'whip' ? Math.min(.8, (st.combo - 1) * .2) : Math.min(.5, (st.combo - 1) * .1)); notes.push(`🔥 ${st.combo} 連續完美！`); } } else st.combo = 0;
   if (first && perf > 0) { mult *= 1.4; notes.push('🔱 先制突刺！'); }
-  const crit = perf >= .99 && Math.random() < (mods.includes('crit') ? .6 : wpn.perk === 'keen' ? .45 : .35) + petV('crit');
+  const crit = perf >= .99 && Math.random() < (mods.includes('crit') ? (me.grade < 7 ? .5 : .6) : wpn.perk === 'keen' ? .45 : .35) + petV('crit');
   if (crit) { addStat('crits'); mult *= 1.5; notes.unshift('<b style="color:#ff8a8a">💥 會心一擊！</b>'); }
   const atk = wAtk(me.eq) + (me.lv - 1);
   const pf = perf * perf; // 有失誤時傷害掉得比較多：做得越準，傷害越高
@@ -4440,7 +4441,7 @@ async function heroAttack(skill) {
   if (!skill) st.energy = Math.min(100, st.energy + Math.round(perf * (wpn.kind === 'cannon' ? 50 : 30)));   // 魔導砲：集氣特別快
   if (wpn.perk === 'like' && perf >= .99 && !skill) { st.energy = Math.min(100, st.energy + 10); notes.push('👍 LIKE！'); }
   anim('bhimg', 'lunge'); SFX.swing(); await sleep(200);
-  if (dmg && mods.includes('vamp') && me.hp < maxHp(me)) { const h = Math.max(1, Math.round(dmg * .15)); me.hp = Math.min(maxHp(me), me.hp + h); floatDmg('bhimg', '+' + h, true); notes.push(`🩸 吸血 +${h}`); }
+  if (dmg && mods.includes('vamp') && me.hp < maxHp(me)) { const h = Math.max(1, Math.round(dmg * (me.grade < 7 ? .08 : .15))); me.hp = Math.min(maxHp(me), me.hp + h); floatDmg('bhimg', '+' + h, true); notes.push(`🩸 吸血 +${h}`); }
   if (dmg && wpn.perk === 'heal' && me.hp < maxHp(me)) { me.hp++; floatDmg('bhimg', '+1', true); notes.push('💚 回復 1 點血'); }
   if (dmg) { st.hp -= dmg; anim('bmimg', 'hurt'); if (crit || skill) { SFX.level(); anim('bscene', 'bigshake'); } else SFX.hit(); floatDmg('bmimg', '-' + dmg); }
   updBars();
@@ -4460,6 +4461,7 @@ async function monsterTurn() {
     let block;
     if (sp) { await say('⚠️ ' + sp.say, 1800); block = await challenge('🛡️ ' + sp.say.split('！')[0] + '！', sp.w); }
     else { await say(k ? `⚡ 連擊！${st.name}又攻擊了！` : M.say, 900); block = await challenge('🛡️ 防禦！', guardWave(st)); }
+    (st.pfs = st.pfs || []).push(block);
     if (block >= .99) { st.energy = Math.min(100, st.energy + (WEAPONS[me.eq].perk === 'calm' ? 20 : 10)); addStat('perfects'); }
     if (block >= .99 && !sp && WEAPONS[me.eq].kind === 'shield') { // 盾牌完美格擋：直接反擊
       const c = Math.max(1, Math.round((wAtk(me.eq) + me.lv - 1) * .9));
@@ -4481,7 +4483,7 @@ async function monsterTurn() {
 }
 // 逃跑成功率：怪物越強（相對於勇者等級）越難逃；黃金稀有怪更難逃
 function runChance(st) {
-  const M = st.M, power = M.atk + M.hp / 6, mine = 4 + me.lv * 2.2;
+  const M = st.M, power = (M.atk0 || M.atk) + (M.hp0 || M.hp) / 6, mine = 4 + me.lv * 2.2;
   return clamp(.85 - (power - mine) * .035 - (st.elite ? .2 : 0), .2, .9);
 }
 async function battleLoop() {
@@ -4561,6 +4563,7 @@ async function endBattle(result) {
       if (ex) { Object.entries(ex).forEach(([k, n]) => me.items[k] = (me.items[k] || 0) + n); await say(`${st.fl ? '🌟 傳說' : '✨ 黃金'}的寶箱裡還有：${Object.entries(ex).map(([k, n]) => `${ITEMS[k].icon} ${ITEMS[k].n} ×${n}`).join('、')}！`, 2000); }
       if (typeof rollWeapon === 'function' && me.grade === 7) { const it = rollWeapon(me.lv, true); await say(`🎁 還掉下了 ${wName(it.id)}！`, 1600); } }
     if (PACK.onWin) await PACK.onWin(st);
+    await kidLoot(st);
     if (gainExp(exp)) await say(`⭐ 等級提升！現在是 Lv${me.lv}，HP 全滿、攻擊力變強了！`, 1800);
     if (m.flag) me.flags[m.flag] = 1;
     saveMe();
@@ -4588,7 +4591,7 @@ function rollDrop(st) {
 }
 function gainExp(n) {
   me.exp += n; let up = false;
-  while (me.exp >= expNeed(me) && (me.lv < 31 || me.grade === 7)) { me.exp -= expNeed(me); me.lv++; up = true; }
+  while (me.exp >= expNeed(me) && me.lv < lvCap()) { me.exp -= expNeed(me); me.lv++; up = true; }
   if (up) { me.hp = maxHp(me); SFX.level(); }
   return up;
 }
@@ -16010,8 +16013,8 @@ function zwFight(opt) {
   // ---------- 打到魔王、被魔王打到 ----------
   function atkPow(mul) {
     let d = my * mul * (wpn.kind === M.weak ? 1.35 : 1), pk = wpn.perk;
-    if (pk === 'teach' || pk === 'spark') d *= 1.1;
-    if (Math.random() < (pk === 'keen' ? .3 : .18)) { d *= 1.5; num(cx(), Bo.y - 2, '會心！', '#ffd23f'); }
+    const md = wpn.mods || []; if (pk === 'teach' || pk === 'spark') d *= 1.1; if (md.includes('fire')) d *= 1.2; if (md.includes('pierce')) d *= 1.08;
+    if (Math.random() < (pk === 'keen' || md.includes('crit') ? .3 : .18)) { d *= 1.5; num(cx(), Bo.y - 2, '會心！', '#ffd23f'); }
     if (pk === 'ya' && Math.random() < .12) { d *= 1.3; num(cx(), Bo.y - 12, '流星 YA！', '#ff8a3a'); }
     return d;
   }
@@ -16019,9 +16022,9 @@ function zwFight(opt) {
     if (over || Bo.hp <= 0) return;
     d = Math.max(1, Math.round(Math.min(d * (Bo.stun > 0 ? 1.3 : 1), max * (big ? .16 : .06))));   // 每一下最多扣 6%（大招、處決 16%），再強的武器也不能一擊秒殺
     Bo.hp -= d; Bo.flash = .1; SFX.hit(); num(cx() + rnd(-12, 12), Bo.y + 12, '-' + d, big ? '#ffd23f' : '#fff');
-    if (!big) H.en = Math.min(100, H.en + 5 * A.cd / .32 * (wpn.perk === 'like' ? 1.25 : 1));
+    if (!big) H.en = Math.min(100, H.en + 5 * A.cd / .32 * (wpn.perk === 'like' || (wpn.mods || []).includes('swift') ? 1.25 : 1));
     if (wpn.perk === 'morning' && !morn) { morn = true; heal(.15); }
-    if (wpn.perk === 'heal' && Math.random() < .2) heal(.01);
+    if ((wpn.perk === 'heal' || (wpn.mods || []).includes('vamp')) && Math.random() < .2) heal(.01);
     if (Bo.stun <= 0 && Bo.hp > 0) { Bo.stag += d; if (Bo.stag > max * .22) { Bo.stag = 0; stunBoss(); } }
     if (Bo.hp <= 0) { Bo.hp = 0; return finish('win'); }
     const np = D.ph === 2 ? (Bo.hp <= max / 2 ? 1 : 0) : Bo.hp <= max / 3 ? 2 : Bo.hp <= max * 2 / 3 ? 1 : 0;
@@ -20486,7 +20489,7 @@ function updateHUD() {
   if ($('hbCode')) $('hbCode').style.display = me.netKey ? 'none' : '';
   $('hName').textContent = (me.title ? me.title.split(' ')[0] + ' ' : '') + me.name; $('hLv').textContent = 'Lv' + me.lv; $('hGold').textContent = '🪙 ' + me.gold;
   $('hHp').innerHTML = `<i style="width:${clamp(me.hp / maxHp(me), 0, 1) * 100}%"></i><span>${me.hp} / ${maxHp(me)}</span>`;
-  $('hExp').innerHTML = `<i style="width:${clamp(me.exp / expNeed(me), 0, 1) * 100}%"></i><span>${me.exp} / ${expNeed(me)}</span>`;
+  $('hExp').innerHTML = `<i style="width:${clamp(me.exp / expNeed(me), 0, 1) * 100}%"></i><span>${me.lv >= lvCap() ? '滿級' : `${me.exp} / ${expNeed(me)}`}</span>`;
   const q = QUESTS[me.quest];
   const lk = q && typeof mainLocked === 'function' && mainLocked();
   $('hQt').textContent = q ? `📜 ${q.t}${lk ? '（還沒開放）' : q.need ? `（${me.qn}/${q.need}）` : ''}` : '';
@@ -20511,7 +20514,7 @@ function openBag() {
   openModal(`<div class="mtitle">🎒 背包 <button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
     <div style="font-weight:900;margin-bottom:8px">${esc(me.name)}　Lv${me.lv}　HP ${me.hp}/${maxHp(me)}　攻擊力 ${wAtk(me.eq) + me.lv - 1}　🪙 ${me.gold}</div>
     <h3>武器（點一下裝備）</h3><div class="grid2">${me.weapons.map(id => { const w = WEAPONS[id], K = KIND[w.kind]; return `<div class="icard ${id === me.eq ? 'eq' : ''}">
-      <div class="in">${K.icon} ${typeof wName === 'function' ? wName(id) : w.n}${me.wlv[id] ? ` <span style="color:#b47d26">+${me.wlv[id]}</span>` : ''}　攻擊 ${wAtk(id)}</div><div class="id">${K.n}：${K.how}<br>擅長打：${K.good}${w.perk && typeof FEST_PERK !== 'undefined' && FEST_PERK[w.perk] ? `<br><b style="color:#b4532a">節日加成：${FEST_PERK[w.perk]}</b>` : ''}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}${w.mods && w.mods.length ? `<br>詞綴：${w.mods.map(m => AFFIX[m][0] + '（' + AFFIX[m][1] + '）').join('、')}` : ''}</div>
+      <div class="in">${K.icon} ${typeof wName === 'function' ? wName(id) : w.n}${me.wlv[id] ? ` <span style="color:#b47d26">+${me.wlv[id]}</span>` : ''}　攻擊 ${wAtk(id)}</div><div class="id">${K.n}：${K.how}<br>擅長打：${K.good}${w.perk && typeof FEST_PERK !== 'undefined' && FEST_PERK[w.perk] ? `<br><b style="color:#b4532a">節日加成：${FEST_PERK[w.perk]}</b>` : ''}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}${w.mods && w.mods.length ? `<br>前綴：${w.mods.map(m => AFFIX[m][0] + '（' + AFFIX[m][1] + '）').join('、')}` : ''}</div>
       ${id === me.eq ? '<b>✅ 使用中</b>' : `<button class="pbtn small" onclick="equip('${id}')">裝備</button>${w.inst ? ` <button class="pbtn small gray" onclick="salvage('${id}')">分解</button>` : ''}`}</div>`; }).join('')}</div>
     <h3>道具</h3><div class="grid2">${Object.keys(ITEMS).filter(k => me.items[k] || buffLeft(k)).map(k => `<div class="icard"><div class="in">${ITEMS[k].icon} ${ITEMS[k].n} ×${me.items[k] || 0}</div><div class="id">${ITEMS[k].desc}</div>
       ${(k === 'potion' || k === 'meal') && me.items[k] ? `<button class="pbtn small green" onclick="useOutside('${k}')">使用</button>` : ''}${ITEMS[k].buff ? `${me.items[k] ? `<button class="pbtn small green" onclick="useBuff('${k}')">使用</button> ` : ''}${buffLeft(k) ? `<b>生效中：還有 ${buffLeft(k)} 場</b>` : ''}` : ''}</div>`).join('') || '<b>還沒有道具，可以到藥草屋買！</b>'}</div>
@@ -20545,6 +20548,8 @@ const saveFile = {
     o.lv = num(o.lv, 1, 99, 1); o.exp = num(o.exp, 0, 1e7, 0); o.gold = num(o.gold, 0, 1e6, 0); o.qn = num(o.qn, 0, 999, 0); o.kills = num(o.kills, 0, 1e6, 0);
     o.qv = num(o.qv, 1, P.qv, P.qv);
     const len = o.qv === P.qv ? P.quests.length : 999; o.quest = num(o.quest, 0, len - 1, 0);
+    o.inv = (Array.isArray(o.inv) ? o.inv : []).filter(x => x && /^W[a-z0-9]{4,20}$/.test(x.id) && WSET[x.base] && Array.isArray(x.mods)).slice(0, INV_MAX).map(x => { const rar = num(x.rar, 1, 3, 1); return { id: x.id, base: x.base, rar, mods: x.mods.filter(m => AFFIX[m]).slice(0, 2), atk: WSET[x.base][0] + rar }; }); o.inv.forEach(regWeapon); const iv = new Set(o.inv.map(x => x.id)); if (!o.inv.length) delete o.inv;
+    if (Array.isArray(o.weapons)) o.weapons = o.weapons.filter(w => WSET[w] || iv.has(w));
     o.weapons = (Array.isArray(o.weapons) ? o.weapons : []).filter(w => typeof w === 'string' && WEAPONS[w]); if (!o.weapons.length) o.weapons = base.weapons;
     if (!o.weapons.includes(o.eq)) o.eq = o.weapons[0];
     ['items', 'flags', 'stars', 'best', 'visited'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = base[k]; });
@@ -20601,13 +20606,13 @@ function openShop(type) {
   world.active = false;
   ['likeb', 'yaham', 'pbow', 'smspear', 'wabook', 'shalun'].forEach(id => { if (!WEAPON_ORDER.includes(id)) WEAPON_ORDER.push(id); if (PACK.shop && !PACK.shop.includes(id)) PACK.shop.push(id); });
   const body = type === 'weapon'
-    ? WEAPON_ORDER.filter(id => WEAPONS[id].price > 0 && (PACK.shop ? PACK.shop.includes(id) : !WEAPONS[id].legend)).map(id => { const w = WEAPONS[id], K = KIND[w.kind], own = me.weapons.includes(id);
-        return `<div class="icard iwc ${own ? 'eq' : ''}"><div class="wtop">${wCanvas(id)}<div><div class="in">${w.n}</div><div class="wk">${K.icon} ${K.n}　攻擊 ${w.atk}</div></div></div><div class="id">${K.how}<br>擅長打：${K.good}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}</div>
+    ? shopWeapons().map((id, i, L) => { const w = WEAPONS[id], K = KIND[w.kind], own = me.weapons.includes(id);
+        return `${!i || WEAPONS[L[i - 1]].kind !== w.kind ? `<div class="shopk">${K.icon} ${K.n}</div>` : ''}<div class="icard iwc ${own ? 'eq' : ''}"><div class="wtop">${wCanvas(id)}<div><div class="in">${w.n}</div><div class="wk">${K.icon} ${K.n}　攻擊 ${w.atk}</div></div></div><div class="id">${K.how}<br>擅長打：${K.good}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}</div>
           ${own ? '<b class="ownb">✅ 已擁有</b>' : `<button class="pbtn small" style="width:210px" ${me.gold < priceOf('w', id) ? 'disabled' : ''} onclick="buy('w','${id}',1,${priceOf('w', id)})">🪙 ${priceTag('w', id)} 購買</button>`}</div>`; }).join('')
     : Object.keys(ITEMS).map(k => `<div class="icard"><div class="in">${ITEMS[k].icon} ${ITEMS[k].n}（有 ${me.items[k] || 0} 個）</div><div class="id">${ITEMS[k].desc}</div>
         <div class="shop2"><button class="pbtn small" ${me.gold < priceOf('i', k) ? 'disabled' : ''} onclick="buy('i','${k}',1,${priceOf('i', k)})">🪙 ${priceTag('i', k)}</button><button class="pbtn small blue" ${me.gold < priceOf('i', k) * 5 ? 'disabled' : ''} onclick="buy('i','${k}',5,${priceOf('i', k)})">買 5 個</button></div></div>`).join('');
   openModal(`<div class="mtitle">${type === 'weapon' ? '⚒️ 鐵匠鋪' : '🌿 藥草屋'}<span style="font-size:18px">🪙 ${me.gold}</span><button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">離開</button></div>
-    ${saleBar(type === 'weapon' ? 'w' : 'i')}<div class="grid2">${body}</div>${type === 'weapon' ? '<p style="font-weight:800">買了新武器記得到「🎒 背包」裝備，或戰鬥中按「🔄 換武器」。</p>' + upgradeHtml() : ''}`);
+    ${saleBar(type === 'weapon' ? 'w' : 'i')}<div class="grid2">${body}</div>${type === 'weapon' ? '<p style="font-weight:800">買了新武器記得到「🎒 背包」裝備，或戰鬥中按「🔄 換武器」。</p>' + shopSoon() + upgradeHtml() : ''}`);
   UI.shop = type; paintArts();
 }
 const W_NOTE = { likeb: '👍 LIKE！完美命中時大絕招能量多 10', yaham: '☄️ 流星 YA！完美命中時有機會召喚流星，傷害多 30%', smspear: '🔇 沉默之刺：完美命中時，怪物下一個特殊招式放不出來', wabook: '☀️ 巫老師早安：每場戰鬥第一次攻擊時，回復 15% 血量', pbow: '🏹 老師的叮嚀：完美命中時傷害多 10%', shalun: '👑 沙崙鎮店之寶，不能強化' };
@@ -20697,7 +20702,7 @@ function showCreate(cls, seat, name) {
 }
 async function startGame() {
   // 老師示範：所有武器都有（含老師武器、節日武器、傳說武器），方便上課展示
-  if (me && me.demo) { const all = Object.keys(WEAPONS); me.weapons = [...new Set((me.weapons || []).concat(all))]; const c = club(); Object.keys(PETS).forEach((k, i) => { c.pet.own[k] = c.pet.own[k] || { lv: [20, 6, 13, 1][i % 4], e: 0 }; }); c.pet.act = c.pet.act || 'dra'; }
+  if (me && me.demo) { const all = Object.keys(WEAPONS).filter(k => !WEAPONS[k].inst); me.weapons = [...new Set((me.weapons || []).filter(k => WEAPONS[k]).concat(all))]; const c = club(); Object.keys(PETS).forEach((k, i) => { c.pet.own[k] = c.pet.own[k] || { lv: [20, 6, 13, 1][i % 4], e: 0 }; }); c.pet.act = c.pet.act || 'dra'; }
   $('screen').innerHTML = ''; UI.enter = null;
   showWorld(true); fitStage();
   usePack(me.grade, me.sem);
@@ -22032,6 +22037,7 @@ const SK_ART = {
 };
 function weaponArt(id) {
   let A = WART[id];
+  if (!A && (WEAPONS[id] || {}).inst && WART[WEAPONS[id].base]) { id = WEAPONS[id].base; A = WART[id]; }
   if (!A) { const W0 = WEAPONS[id] || {}, a = 'L_' + W0.kind + ((W0.atk || 0) >= 11 ? 1 : 0); if (!WART[a]) return weaponSprite(W0.kind || 'sword'); id = a; A = WART[a]; }   // 撿到的詞綴武器
   const k = 'wart_' + id; if (SPR[k]) return SPR[k]; const [w, h] = WSIZE[A[0]];
   return SPR[k] = outlined(mk(w, h, P => WB[A[0]](A[1], P)));
@@ -22056,7 +22062,7 @@ WEARS.weap = SKINS; WEARN.weap = '武器';
 const wearSet0 = wearSet;
 wearSet = function (id) {   // 自己有的武器，也可以拿來當外觀（@武器）
   if (WTAB !== 'weap' || String(id)[0] !== '@') return wearSet0(id);
-  if (!me.weapons.includes(id.slice(1)) && !(((me.club || {}).keep || {}).w || {})[id.slice(1)]) return; const w = club().wear; w.weap = w.weap === id ? '' : id; clubSave(); SFX.go(); openWear();
+  if (!me.weapons.some(k => wBase(k) === id.slice(1)) && !(((me.club || {}).keep || {}).w || {})[id.slice(1)]) return; const w = club().wear; w.weap = w.weap === id ? '' : id; clubSave(); SFX.go(); openWear();
 };
 const putArt = (c, im, max = 3) => { const g = c.getContext('2d'), s = Math.max(1, Math.min(max, Math.floor(Math.min((c.width - 2) / im.width, (c.height - 2) / im.height)))); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(im, Math.round((c.width - im.width * s) / 2), Math.round((c.height - im.height * s) / 2), im.width * s, im.height * s); };
 // 手的位置：武器底部對齊握把
@@ -22079,8 +22085,8 @@ openWear = function (tab) {
   const all = L.map((x, i) => i).filter(i => L[i]), nor = all.filter(i => !L[i].fest), fes = all.filter(i => L[i].fest).sort((a, b) => (festOn(L[b].fest) - festOn(L[a].fest)) || (wearOwn(WTAB, L[b]) - wearOwn(WTAB, L[a])));
   const got = Object.keys(WEARS).reduce((n, k) => n + WEARS[k].filter(x => x && wearOwn(k, x)).length, 0), tot = Object.keys(WEARS).reduce((n, k) => n + WEARS[k].filter(Boolean).length, 0);
   const blk = (t, h) => h ? `<div class="wearh">${t}</div><div class="weargrid">${h}</div>` : '', C = L2 => L2.map(cell).join('');
-  const KW = isW ? keepOf(me).w : {}, kept = Object.keys(KW).filter(id => WEAPONS[id] && !me.weapons.includes(id)).map(id => { const v = '@' + id, on = w.weap === v; return `<div class="wearc ${on ? 'on' : ''}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${WEAPONS[id].n}</b><small>${keepSem(KW[id])}拿到</small><button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${v}')">${on ? '脫下' : '換上'}</button></div>`; }).join('');
-  const mine = isW ? me.weapons.filter(id => WEAPONS[id]).map(id => { const v = '@' + id, on = w.weap === v; return `<div class="wearc ${on ? 'on' : ''}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${typeof wName === 'function' ? wName(id) : WEAPONS[id].n}</b><button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${v}')">${on ? '脫下' : '換上'}</button></div>`; }).join('') : '';
+  const KW = isW ? keepOf(me).w : {}, kept = Object.keys(KW).filter(id => WEAPONS[id] && !me.weapons.some(k => wBase(k) === id)).map(id => { const v = '@' + id, on = w.weap === v; return `<div class="wearc ${on ? 'on' : ''}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${WEAPONS[id].n}</b><small>${keepSem(KW[id])}拿到</small><button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${v}')">${on ? '脫下' : '換上'}</button></div>`; }).join('');
+  const mine = isW ? [...new Set(me.weapons.filter(id => WEAPONS[id]).map(wBase))].map(id => { const v = '@' + id, on = w.weap === v; return `<div class="wearc ${on ? 'on' : ''}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${typeof wName === 'function' ? wName(id) : WEAPONS[id].n}</b><button class="pbtn small ${on ? 'gray' : 'green'}" onclick="wearSet('${v}')">${on ? '脫下' : '換上'}</button></div>`; }).join('') : '';
   openModal(`<div class="mtitle">👕 造型衣櫃 <span style="font-size:18px">🪙 ${me.gold}</span><span style="font-size:15px;opacity:.75">收集 ${got} / ${tot}</span><button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
     ${sale ? saleBar('c') : ''}<div class="wearbox"><div class="wearme"><canvas id="wearCv" width="190" height="210"></canvas><b>${esc(me.name)}</b><small>${isW ? '只換手上的樣子，攻擊力和打法照「背包」裝備的武器' : '造型只改外觀，不會影響強弱'}</small></div>
     <div style="flex:1;min-width:0" id="wgrid"><div class="weartabs">${['hat', 'cloth', 'cape', 'aura', 'weap'].map(k => `<button class="pbtn small ${k === WTAB ? 'green' : 'gray'}" onclick="openWear('${k}')">${WEARN[k]}</button>`).join('')}</div>${blk('🎉 節日限定（現在拿得到！）', C(fes.filter(i => festOn(L[i].fest))))}${blk('平常就能買', C(nor))}${blk('拿自己的武器當外觀（免費）', mine)}${blk('🏅 紀念武器：以前學期拿過的（免費）', kept)}${blk('🎉 其他節日限定', C(fes.filter(i => !festOn(L[i].fest))))}</div></div>`);
@@ -22103,7 +22109,7 @@ openBag = function (tab) {
   if (!me || B.st || UI.busy) return; if (tab) BAGTAB = tab;
   const T = [['w', '武器', me.weapons.length], ['i', '道具', Object.values(me.items).filter(n => n > 0).length]];
   const weap = () => me.weapons.map(id => { const w = WEAPONS[id], K = KIND[w.kind], on = id === me.eq; return `<div class="icard iwc ${on ? 'eq' : ''}"><div class="wtop">${wCanvas(id)}<div><div class="in">${typeof wName === 'function' ? wName(id) : w.n}${me.wlv[id] ? ` <span style="color:#b47d26">+${me.wlv[id]}</span>` : ''}</div><div class="wk">${K.icon} ${K.n}　攻擊 ${wAtk(id)}</div></div></div>
-      <div class="id">${K.how}<br>擅長打：${K.good}${w.perk && typeof FEST_PERK !== 'undefined' && FEST_PERK[w.perk] ? `<br><b style="color:#b4532a">節日加成：${FEST_PERK[w.perk]}</b>` : ''}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}${w.mods && w.mods.length ? `<br>詞綴：${w.mods.map(m => AFFIX[m][0] + '（' + AFFIX[m][1] + '）').join('、')}` : ''}</div>
+      <div class="id">${K.how}<br>擅長打：${K.good}${w.perk && typeof FEST_PERK !== 'undefined' && FEST_PERK[w.perk] ? `<br><b style="color:#b4532a">節日加成：${FEST_PERK[w.perk]}</b>` : ''}${W_NOTE[id] ? `<br><b style="color:#b4532a">${W_NOTE[id]}</b>` : ''}${w.mods && w.mods.length ? `<br>前綴：${w.mods.map(m => AFFIX[m][0] + '（' + AFFIX[m][1] + '）').join('、')}` : ''}</div>
       <div class="cbtn">${on ? '<button class="pbtn small gray" disabled>✅ 使用中</button>' : `<button class="pbtn small" onclick="equip('${id}')">裝備</button>${w.inst ? `<button class="pbtn small gray" onclick="salvage('${id}')">分解</button>` : ''}`}</div></div>`; }).join('');
   const item = () => Object.keys(ITEMS).filter(k => me.items[k] || buffLeft(k)).map(k => { const n = me.items[k] || 0, use = n && (k === 'potion' || k === 'meal') ? `useOutside('${k}')` : n && ITEMS[k].buff ? `useBuff('${k}')` : ''; return `<div class="icard"><div class="in">${ITEMS[k].icon} ${ITEMS[k].n} ×${n}</div><div class="id">${ITEMS[k].desc}</div><div class="cbtn">${use ? `<button class="pbtn small green" onclick="${use}">使用</button>` : buffLeft(k) ? '' : '<button class="pbtn small gray" disabled>戰鬥中使用</button>'}</div>${buffLeft(k) ? `<b>生效中：還有 ${buffLeft(k)} 場</b>` : ''}</div>`; }).join('') || '<b style="padding:20px">還沒有道具，可以到藥草屋買！</b>';
   openModal(`<div class="mtitle">🎒 背包 <button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>
@@ -22153,6 +22159,7 @@ function keepAbsorb(K, p) {
   if (!p || p.demo || p.grade == null || !PACKS[keepKey(p)]) return;
   const k = keepKey(p), L = legacyOfProfile(p), n = PACKS[k].quests.length - 1, S = K.sem[k] = K.sem[k] || {};
   (p.weapons || []).forEach(id => { if (WART[id] && !K.w[id]) K.w[id] = k; });
+  (p.inv || []).forEach(it => { const b = it && (W_ALIAS[it.base] || it.base); if (!WART[b]) return; if (!K.w[b]) K.w[b] = k; K.r = K.r || {}; K.r[b] = Math.max(K.r[b] || 0, it.rar || 0); });
   keepTitle(K, p.title);
   Object.entries(p.fest || {}).forEach(([f, r]) => { const F = r && r.done && FEST_BY[f.replace(/\d+$/, '')]; if (F) keepTitle(K, F.title); });
   S.lv = Math.max(S.lv || 0, p.lv || 1); S.n = n; S.q = Math.max(0, Math.min(n, L.quest || 0));
@@ -22215,6 +22222,166 @@ function openKeep() {
 .kpsem{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-weight:800}.kpc{background:#fff8e6;border:3px solid #2b1d14;padding:8px 12px;display:flex;flex-direction:column;gap:3px;font-size:15px}.kpc b{font-size:17px}
 .kptt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-weight:800}.kptt .pbtn{width:100%;box-sizing:border-box;height:40px;white-space:nowrap}.kptt>div{grid-column:1/-1}
 .kpw{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.kpi{background:#fff8e6;border:3px solid #2b1d14;padding:6px;height:136px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;text-align:center;font-size:14px}.kpi small{margin-top:auto;font-weight:800;opacity:.75}`; document.head.appendChild(st); })();
+
+Object.assign(KIND, {
+  dual: { n: '雙刀', icon: '⚔️', how: '快速連點小目標', good: '速度快、會再生的怪物' },
+  shield: { n: '巨盾', icon: '🛡️', how: '看準時機按空白鍵格擋反擊', good: '攻擊很痛的怪物' }
+});
+WAVES.parry = (w, A, done) => {
+  const n = w.n || 1, dur = (w.fast ? .95 : me && me.grade < 7 ? 1.55 : 1.25) * (w.slow || 1);
+  A.innerHTML = `<div style="position:absolute;top:10px;left:0;right:0;text-align:center;font-size:20px;font-weight:900;color:#fff;text-shadow:2px 2px 0 #000">${w.attack ? '🛡️ 盾擊：圈圈和盾牌重疊的瞬間，按空白鍵！' : '🛡️ 格擋：圈圈縮到盾牌上的瞬間，按空白鍵！'}<br><small style="font-size:14px">按得準＝完美格擋${w.attack ? '' : '，還會反擊'}；太早或太晚都會被打到</small></div>
+    <div class="parry"><div class="pz"></div><div class="pr"></div><div class="ps">🛡️</div></div>`;
+  const ring = A.querySelector('.pr'), zone = A.querySelector('.pz');
+  let k = 0, t = 0, got = 0, waiting = .5;
+  const judge = sc => {
+    const ok = sc > .95 && sc < 1.22, near = sc > .8 && sc < 1.45;
+    const v = ok ? 1 : near ? .5 : 0; got += v;
+    floatText(A, A.clientWidth / 2 - 50, A.clientHeight / 2 - 90, ok ? '完美格擋！' : near ? '擋到一半' : sc >= 1.45 ? '太早了！' : '太晚了！', ok ? '#ffe3a3' : near ? '#fff' : '#ff8a7a');
+    (ok ? SFX.coin : near ? SFX.hit : SFX.wrong)(); zone.classList.toggle('hit', ok);
+    k++; setHud(`${k} / ${n}`); t = 0; waiting = .45; ring.style.opacity = 0;
+    if (k >= n) later(() => done({ score: got / n, msg: got / n >= .99 ? '全部完美格擋！' : '' }), 380);
+  };
+  setHud(`0 / ${n}`);
+  W.onKey = e => { if (e.code !== 'Space' || waiting > 0 || k >= n) return; e.preventDefault && e.preventDefault(); judge(3 - 2.2 * Math.min(1, t / dur)); };
+  A.onclick = () => { if (waiting <= 0 && k < n) judge(3 - 2.2 * Math.min(1, t / dur)); };
+  loop((now, dt) => {
+    if (k >= n) return;
+    if (waiting > 0) { waiting -= dt; if (waiting <= 0) { zone.classList.remove('hit'); ring.style.opacity = 1; } return; }
+    t += dt; const sc = 3 - 2.2 * Math.min(1, t / dur);
+    ring.style.transform = `translate(-50%,-50%) scale(${sc})`;
+    if (t > dur + .12) judge(.5);
+  });
+};
+// ---------- 傳說篇商店的基本武器（普通品質）----------
+const LBASE = {
+  sword: ['騎士長劍', '符文長劍'], bow: ['獵人長弓', '風之弓'], staff: ['橡木法杖', '星辰法杖'], book: ['古代魔導書', '禁忌魔導書'],
+  hammer: ['戰錘', '震地巨錘'], boomerang: ['鋼鐵迴力鏢', '旋風迴力鏢'], dual: ['短刃雙刀', '影刃雙刀'], spear: ['鐵槍', '龍骨長槍'],
+  whip: ['鐵鍊鞭', '荊棘鎖鏈'], cannon: ['手提魔導砲', '重裝魔導砲'], talisman: ['黃符', '紫雷符'], shield: ['木盾', '鋼鐵巨盾']
+};
+const LKINDS = Object.keys(LBASE);
+const LSHOP = [];
+LKINDS.forEach(k => LBASE[k].forEach((n, t) => { const id = `L_${k}${t}`; WEAPONS[id] = { n, kind: k, atk: t ? 11 : 7, price: t ? 380 : 120, legend: true }; WEAPON_ORDER.push(id); LSHOP.push(id); }));
+WEAPONS.L_start = { n: '老舊的勇者之劍', kind: 'sword', atk: 6, price: 0, legend: true };
+
+// ---------- 掉落武器：稀有度與詞綴 ----------
+const RARITY = [['普通', '#d8d8d8', 1], ['稀有', '#5aa7ff', 1.25], ['史詩', '#c07aff', 1.5], ['傳說', '#ffb43a', 1.9]];
+const AFFIX = { crit: ['銳利', '會心機率大增'], vamp: ['嗜血', '打中時吸血'], pierce: ['破甲', '無視硬殼和抗性'], swift: ['迅捷', '挑戰時間變長'], fire: ['烈焰', '傷害多 20%'] };
+function regWeapon(it) {
+  const B = WEAPONS[it.base] || WEAPONS.L_sword0, R = RARITY[it.rar];
+  const pre = it.mods.map(m => AFFIX[m][0]).join('・');
+  WEAPONS[it.id] = { n: `${pre ? pre + '的' : ''}${B.n}`, kind: B.kind, atk: Math.round(it.atk), price: 0, legend: true, rar: it.rar, mods: it.mods, inst: true, base: it.base };
+}
+const wName = id => { const w = WEAPONS[id]; return w && w.rar != null ? `<span style="color:${RARITY[w.rar][1]};font-weight:900">【${RARITY[w.rar][0]}】${w.n}</span>` : (w ? w.n : id); };
+
+// =====================================================================
+//  武器同步：學生篇和傳說篇用同一批武器，攻擊力和價錢各一套；學生篇也有前綴武器
+//  怪物血量照等級調整、等級上限 99、武器圖鑑
+// =====================================================================
+Object.assign(KID_ATTACK, {
+  dual: () => ({ t: '⚔️ 雙刀亂舞：快速點掉所有小目標！', w: { type: 'click', mode: 'single', n: 5, size: 56, life: 2.3, e: '✦', tl: '斬', conc: 2 } }),
+  shield: () => ({ t: '🛡️ 盾擊：圈圈縮到盾牌上的瞬間按空白鍵！', w: { type: 'parry', n: 3, attack: true } })
+});
+Object.assign(KID_SKILLS, {
+  dual: { n: '千刃風暴', how: '連點一大堆小目標', w: () => ({ type: 'click', mode: 'single', n: 9, size: 52, life: 2.1, e: '✦', tl: '斬', conc: 3 }) },
+  shield: { n: '不動要塞', how: '連續完美格擋', w: () => ({ type: 'parry', n: 5, attack: true }) }
+});
+['dual', 'shield'].forEach(k => { ATTACK[k] = ATTACK[k] || KID_ATTACK[k]; SKILLS[k] = SKILLS[k] || KID_SKILLS[k]; });
+AFFIX.vamp[0] = '吸血';
+WEAPONS.L_hero = WEAPONS.L_hero || { n: '重鑄的勇者之劍', kind: 'sword', atk: 12, price: 0, legend: true };
+const W_VIP = ['likeb', 'yaham', 'pbow', 'smspear', 'wabook', 'shalun'];   // 珍藏武器：超貴，圖鑑另外算
+const W_ALIAS = { L_whip0: 'iwhip' };                                        // 兩邊本來都有的鐵鍊鞭，算同一把
+// 傳說篇的攻擊力（學生篇的照原本的數字）
+const LATK = { wsword: 3, csword: 7, isword: 10, hbow: 6, lbow: 9, wstaff: 6, sstaff: 9, mbook: 8, gbook: 11, legend: 16, whammer: 7, ihammer: 10, wboom: 6, sboom: 9, wspear: 7, ispear: 10, wwhip: 6, iwhip: 7, wcannon: 8, gcannon: 11, wtalis: 8, gtalis: 11, likeb: 14, yaham: 14, pbow: 28, smspear: 28, wabook: 28, shalun: 60 };
+const LPRICE = { wstaff: 80, legend: 1500 };
+const WSET = {};   // { 武器: [學生攻擊, 傳說攻擊, 學生價, 傳說價] }
+Object.entries(WEAPONS).forEach(([k, w]) => {
+  if (w.inst) return; const t = /^L_[a-z]+([01])$/.exec(k);
+  WSET[k] = t ? [k === 'L_whip0' ? 7 : +t[1] ? 10 : 6, w.atk, +t[1] ? 900 : 110, w.price] : w.fest ? [w.atk, 10, w.price, w.price] : [LATK[k] ? w.atk : w.atk, LATK[k] || w.atk, w.price, W_VIP.includes(k) ? w.price : LPRICE[k] || w.price * 2];
+});
+const wSide = lg => Object.entries(WSET).forEach(([k, v]) => { WEAPONS[k].atk = v[lg ? 1 : 0]; WEAPONS[k].price = v[lg ? 3 : 2]; });
+{ const old = usePack; usePack = function (g, s) { old(g, s); wSide(!!(PACK && PACK.legend)); }; }
+{ const old = ensureExtra; ensureExtra = function (p) { (p.inv || []).forEach(regWeapon); if ((p.weapons || []).some(k => k[0] === 'W' && !WEAPONS[k])) p.weapons = p.weapons.filter(k => WEAPONS[k]); if (p.weapons && !WEAPONS[p.eq]) p.eq = p.weapons[0] || 'wsword'; return old(p); }; }
+const wBase = id => (WEAPONS[id] && WEAPONS[id].inst && WEAPONS[id].base) || id;
+const W_KINDS = ['sword', 'dual', 'bow', 'staff', 'book', 'hammer', 'boomerang', 'spear', 'whip', 'cannon', 'talisman', 'shield'];
+const W_IDS = Object.keys(WSET).filter(k => !W_ALIAS[k]).sort((a, b) => W_KINDS.indexOf(WEAPONS[a].kind) - W_KINDS.indexOf(WEAPONS[b].kind) || WSET[a][0] - WSET[b][0]);
+const midDone = () => me.quest > BOSS_MID;
+// 這學期學過的武器種類（三年級還沒學的先不賣、不掉）
+const kidKinds = () => PACK.shop ? [...new Set(PACK.shop.map(k => WEAPONS[k] && WEAPONS[k].kind).filter(Boolean).filter(k => k !== 'cannon' && k !== 'book').concat(me.weapons.map(k => WEAPONS[k] && WEAPONS[k].kind).filter(Boolean), ['dual', 'shield']))] : W_KINDS;
+function shopWeapons() {
+  const by = (a, b) => W_KINDS.indexOf(WEAPONS[a].kind) - W_KINDS.indexOf(WEAPONS[b].kind) || WEAPONS[a].atk - WEAPONS[b].atk || WEAPONS[a].price - WEAPONS[b].price;
+  if (PACK.legend) return W_ORDER_ALL().filter(k => k !== 'iwhip' && !WEAPONS[k].fest && WEAPONS[k].price > 0).sort(by);
+  const K = kidKinds();
+  return W_ORDER_ALL().filter(k => { const w = WEAPONS[k], t = /^L_[a-z]+([01])$/.exec(k); if (!(w.price > 0) || w.fest || k === 'L_whip0') return false;
+    if (t) return K.includes(w.kind) && (+t[1] ? me.grade >= 5 && midDone() : me.grade >= 4 || midDone());
+    return W_VIP.includes(k) || !PACK.shop || PACK.shop.includes(k); }).sort(by);
+}
+const W_ORDER_ALL = () => Object.keys(WSET);
+const shopSoon = () => !PACK.legend && !midDone() && me.grade !== 4 ? '<p style="font-weight:800">⚒️ 打倒期中魔王以後，會有新的武器上架喔！</p>' : '';
+
+// ---------- 怪物血量：照等級調整，表現好的話一般怪大約 2 下、期中魔王 5 到 7 下 ----------
+const refP = lv => lv - 1 + Math.min(9, 3 + .5 * (lv - 1));   // 這個等級「差不多的」攻擊力
+function kidMon(M) {
+  if (!me || !PACK || PACK.legend) return M; const lv = me.lv, soft = 1 - .25 * Math.min(1, lv / 99);
+  const hits = M.boss ? 7 + clamp((M.hp - 70) / 100, 0, 1) : 1.5 + clamp((M.hp - 14) / 14, 0, 1) * .9;
+  return Object.assign({}, M, { hp0: M.hp, atk0: M.atk, hp: Math.max(M.hp, Math.round(1.9 * refP(lv) * hits * soft)), atk: M.atk + Math.round(Math.max(0, lv - 10) * .35), exp: Math.round(M.exp * (1 + .1 * (lv - 1))), gold: Math.round(M.gold * (1 + .03 * (lv - 1))) });
+}
+const forbidHp = M => M.hp0 ? M.hp0 / M.hp * Math.pow(Math.max(1, refP(me.lv) / 30), .75) : 1;   // 禁忌怪物照原本的血量，30 級以後再慢慢變多
+const lvCap = () => me.grade === 7 ? 9999 : 99;
+
+// ---------- 學生篇的前綴武器：打怪會掉，打得越準越容易拿到好的 ----------
+const INV_MAX = 20, KRAR = [0, 1, 2, 3];
+const kidAvg = st => { const L = st.pfs || []; return L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0; };
+function kidRoll(st, rnd0 = Math.random) {
+  if (me.lv < 3) return null; const M = st.M, a = kidAvg(st), first = !me.flags.affix1 && (M.boss || st.elite || st.forbid);
+  const base = st.forbid ? 1 : st.legend ? .8 : M.boss || st.elite ? .35 : .05, f = a >= .95 ? 1.5 : a >= .8 ? 1 : a >= .5 ? .6 : .3;
+  if (!first && rnd0() >= Math.min(1, base * f)) return null;
+  const up = (a >= .95 ? .12 : 0) + (st.forbid ? .35 : st.legend ? .2 : st.elite || M.boss ? .1 : 0), r = rnd0(), rar = r < .05 + up * .4 ? 3 : r < .3 + up ? 2 : 1;
+  const K = kidKinds(), now = (WEAPONS[me.eq] || {}).kind, kind = K.includes(now) && rnd0() < .35 ? now : K[Math.floor(rnd0() * K.length)];
+  const lo = me.lv < 8 ? 3 : 6, hi = me.lv < 8 ? 6 : me.grade >= 5 ? 10 : 8, all = Object.keys(WSET).filter(k => WEAPONS[k].kind === kind && WSET[k][2] > 0 && !WEAPONS[k].fest && !W_VIP.includes(k) && k !== 'L_whip0');
+  const fit = all.filter(k => WSET[k][0] >= lo && WSET[k][0] <= hi), b = pick(fit.length ? fit : all), mods = shuffle(Object.keys(AFFIX)).slice(0, rar === 1 ? 1 : 2);
+  return { id: 'W' + Date.now().toString(36) + irnd(100, 999), base: b, rar, mods, atk: WSET[b][0] + KRAR[rar] };
+}
+const meltGold = w => PACK.legend ? Math.round(w.atk * (4 + w.rar * 3)) : 20 + w.rar * 20;
+async function kidLoot(st) {
+  if (PACK.legend) return; const it = kidRoll(st); if (!it) return; const first = !me.flags.affix1; me.flags.affix1 = 1; regWeapon(it); keepRar(it);
+  if ((me.inv || []).length >= INV_MAX) { const g = meltGold(it); me.gold += g; SFX.coin(); await say(`🎁 掉下了 ${wName(it.id)}！可是前綴武器已經有 ${INV_MAX} 把了，換成 ${g} 金幣。`, 2200); return; }
+  me.inv = me.inv || []; me.inv.push(it); me.weapons.push(it.id); SFX.level();
+  await say(`🎁 掉下了 ${wName(it.id)}！${it.mods.map(m => `${AFFIX[m][0]}＝${AFFIX[m][1]}`).join('，')}`, first ? 3200 : 2200);
+  if (first) await say('這是「前綴武器」，有特別的能力！到背包就能裝備。打得越準，越容易拿到好的！', 3200);
+}
+// 紀念冊：這把武器拿過的最高稀有度
+function keepRar(it) { if (me.demo) return; const K = keepOf(me), b = W_ALIAS[it.base] || it.base; K.r = K.r || {}; K.r[b] = Math.max(K.r[b] || 0, it.rar || 0); if (!K.w[b]) K.w[b] = keepKey(me); }
+salvage = async function (id) {
+  const w = WEAPONS[id]; if (!w || !w.inst || id === me.eq) return; const g = meltGold(w);
+  if (w.rar >= 3 && !(await askBox({ title: '分解傳說武器？', text: `「${esc(w.n)}」是傳說等級的武器，分解以後就拿不回來了。<br>會換成 ${g} 金幣。`, ok: '分解' }))) return openBag('w');
+  if (!me.weapons.includes(id)) return; me.gold += g; me.weapons = me.weapons.filter(x => x !== id); me.inv = (me.inv || []).filter(x => x.id !== id); delete me.wlv[id];
+  saveMe(); updateHUD(); SFX.coin(); toast(`分解了 ${w.n}，獲得 ${g} 金幣`); openBag('w');
+};
+
+// ---------- 武器圖鑑 ----------
+const wHad = K => { const s = new Set(Object.keys(K.w).map(k => W_ALIAS[k] || k)); me.weapons.forEach(k => { const b = wBase(k); s.add(W_ALIAS[b] || b); }); return s; };
+function wHow(id) {
+  const w = WEAPONS[id], t = /^L_[a-z]+([01])$/.exec(id), lg = PACK.legend;
+  if (id === 'L_start' || id === 'L_hero') return '傳說篇的故事裡才有'; if (id === 'wsword') return '一開始就有';
+  if (w.fest) { const f = FEST_BY[w.fest]; return `${f ? f.n : '節日'}市集限定`; }
+  if (W_VIP.includes(id) || lg) return `鐵匠鋪 ${w.price} 金幣`;
+  if (id === 'legend') return '打倒隱藏魔王'; if (id === 'wstaff') return '三年級主線獎勵'; if (id === 'mbook') return '主線獎勵、鐵匠鋪';
+  return t ? (+t[1] ? '五、六年級打倒期中魔王後，鐵匠鋪' : '四年級以上，或打倒期中魔王後，鐵匠鋪') : '鐵匠鋪、打怪掉落';
+}
+const dexTabs = on => `<div class="weartabs dextabs"><button class="pbtn small ${on === 'm' ? 'green' : 'gray'}" onclick="openDex()">怪物</button><button class="pbtn small ${on === 'w' ? 'green' : 'gray'}" onclick="openWDex()">武器</button></div>`;
+function openWDex() {
+  if (!me || B.st || UI.busy) return; ensureExtra(me); if (!me.demo) keepSync(); const K = keepOf(me), H = wHad(K), R = K.r || {}, lg = PACK.legend;
+  const story = ['L_start', 'L_hero'], main = W_IDS.filter(k => !W_VIP.includes(k) && (lg || !story.includes(k))), vip = W_IDS.filter(k => W_VIP.includes(k));
+  const card = id => { const w = WEAPONS[id], on = H.has(id); return `<div class="wdx ${on ? '' : 'unk'}"><canvas data-wa="${id}" width="80" height="72"></canvas><b>${w.n}</b><span>攻擊 ${w.atk}</span><small>${on && R[id] ? `<i style="color:${RARITY[R[id]][1]}">◆</i> 拿過「${RARITY[R[id]][0]}」` : on ? '✅ 拿過了' : wHow(id)}</small></div>`; };
+  openModal(`<div class="mtitle">📖 武器圖鑑 <span style="font-size:16px">${main.filter(k => H.has(k)).length} / ${main.length}</span><button class="pbtn small gray" style="margin-left:auto" onclick="closeModal()">關閉</button></div>${dexTabs('w')}
+    <div class="wdgrid">${W_KINDS.map(k => { const L = main.filter(x => WEAPONS[x].kind === k); return L.length ? `<h3>${KIND[k].icon} ${KIND[k].n} <small>${KIND[k].how}</small></h3>${L.map(card).join('')}` : ''; }).join('')}<h3>👑 珍藏武器 <small>不算在收集進度裡　${vip.filter(k => H.has(k)).length} / ${vip.length}</small></h3>${vip.map(card).join('')}</div>`);
+  document.querySelectorAll('#modal [data-wa]').forEach(c => putArt(c, weaponArt(c.dataset.wa)));
+}
+{ const old = openDex; openDex = function () { old(); const t = document.querySelector('#modal .mtitle'); if (t && !document.querySelector('.dextabs')) t.insertAdjacentHTML('afterend', dexTabs('m')); }; }
+(() => { const st = document.createElement('style'); st.textContent = `.wdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.wdgrid h3{grid-column:1/-1;margin:8px 0 0}.wdgrid h3 small{font-size:14px;font-weight:700}
+.wdx{background:#fff8e6;border:3px solid #2b1d14;padding:6px;height:166px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;text-align:center;font-weight:800;font-size:14px;gap:1px}.wdx b{font-size:15px}.wdx small{margin-top:auto;font-weight:700;line-height:1.3}.wdx.unk{background:#e8dcc4}.wdx.unk canvas{filter:brightness(0) opacity(.75)}.wdx i{font-style:normal;text-shadow:0 0 2px #000}
+#modal .px:has(.wdgrid),#modal .px:has(.dexgrid){width:min(980px,96vw);max-width:min(980px,96vw);height:92vh;box-sizing:border-box}.icard .in span[style*="#5aa7ff"],.wearc span[style*="#5aa7ff"]{color:#1f66b8!important}.icard .in span[style*="#c07aff"]{color:#7f35c9!important}.icard .in span[style*="#ffb43a"]{color:#b06200!important}
+.shopk{grid-column:1/-1;font-weight:900;font-size:17px;margin-top:4px}`; document.head.appendChild(st); })();
 
 // ---------- 開始 ----------
 fitStage();
