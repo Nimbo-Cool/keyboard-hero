@@ -4092,6 +4092,27 @@ WAVES.quiz = (w, A, done) => {
 // =====================================================================
 //  傳說篇新操作：滑鼠拖曳斬（長槍）、滾輪連打（鎖鏈鞭）、快捷鍵連段（魔導砲）
 // =====================================================================
+// 方向箭頭：八個方向同一種像素圖（文字箭頭在每台電腦長得不一樣）
+const DIR_PX = {};
+function dirArrow(dx, dy, px) {
+  dx = Math.sign(dx); dy = Math.sign(dy); const key = dx + ',' + dy;
+  if (!DIR_PX[key]) {
+    const N = 15, c = mkCanvas(N, N), g = c.getContext('2d'), diag = dx && dy;
+    const on = (x, y) => {   // 把座標轉回「朝右」或「朝右上」再判斷
+      let u, v;
+      if (diag) { u = dx > 0 ? x : 14 - x; v = dy < 0 ? y : 14 - y; return u <= 12 && v >= 2 && (12 - u + v - 2 <= 7 || (Math.abs(u + v - 14) <= 2 && u >= 2 && v <= 12)); }
+      if (dx) { u = dx > 0 ? x : 14 - x; v = y; } else { u = dy > 0 ? y : 14 - y; v = x; }
+      return (u >= 1 && u <= 6 && Math.abs(v - 7) <= 2) || (u >= 7 && u <= 13 && Math.abs(v - 7) <= 13 - u);
+    };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (on(x, y)) g.fillStyle = !on(x, y - 1) ? '#a9d8ff' : !on(x, y + 1) ? '#2f6fb3' : '#5aa7e0';
+      else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) g.fillStyle = '#1a1020'; else continue;
+      g.fillRect(x, y, 1, 1);
+    }
+    DIR_PX[key] = c.toDataURL();
+  }
+  return `<img src="${DIR_PX[key]}" alt="" draggable="false" style="width:${px}px;height:${px}px;image-rendering:pixelated;display:block;margin:auto;pointer-events:none">`;
+}
 const SWIPE_DIRS = [['→', 1, 0], ['←', -1, 0], ['↑', 0, -1], ['↓', 0, 1], ['↗', .7, -.7], ['↘', .7, .7], ['↙', -.7, .7], ['↖', -.7, -.7]];
 WAVES.swipe = (w, A, done) => {
   const n = w.n || 5, life = (w.life || 2.6) * (w.slow || 1);
@@ -4105,7 +4126,7 @@ WAVES.swipe = (w, A, done) => {
     const d = pick(SWIPE_DIRS), size = w.size || 74;
     const el = document.createElement('div'); el.className = 'tgt swipe'; el.style.width = el.style.height = size + 'px';
     el.style.left = rnd(60, A.clientWidth - size - 60) + 'px'; el.style.top = rnd(60, A.clientHeight - size - 50) + 'px';
-    el.innerHTML = `<div class="te" style="font-size:44px">${d[0]}</div><div class="tl">拖曳</div>`;
+    el.innerHTML = `<div class="te">${dirArrow(d[1], d[2], 45)}</div><div class="tl">拖曳</div>`;
     A.appendChild(el);
     let gone = false, start = null;
     const kill = ok => { if (gone) return; gone = true; live--; if (ok) { hit++; SFX.hit(); floatText(A, parseFloat(el.style.left), parseFloat(el.style.top), '突刺！', '#ffe3a3'); el.classList.add('pop'); } else { miss++; el.classList.add('fade'); } upd(); setTimeout(() => el.remove(), 300); if (made >= n && live <= 0) later(finish, 300); };
@@ -4132,7 +4153,7 @@ WAVES.wheelHit = (w, A, done) => {
   const show = () => {
     if (i >= n) return finish();
     const s = seq[i]; cnt = 0;
-    $('wb').innerHTML = `<span class="warr">${s.dir > 0 ? '⬇' : '⬆'}</span><b>滾輪往${s.dir > 0 ? '下' : '上'} × ${s.k}</b>`;
+    $('wb').innerHTML = `<span class="warr">${dirArrow(0, s.dir, 60)}</span><b>滾輪往${s.dir > 0 ? '下' : '上'} × ${s.k}</b>`;
     $('wd').innerHTML = Array.from({ length: s.k }, (_, j) => `<i class="${j < cnt ? 'on' : ''}"></i>`).join('');
     setHud(`⛓️ ${ok} / ${n}`);
   };
@@ -4488,10 +4509,12 @@ async function monsterTurn() {
   }
   return true;
 }
-// 逃跑成功率：怪物越強（相對於勇者等級）越難逃；黃金稀有怪更難逃
+// 逃跑成功率：先看怪物級別，再看等級差（怪物比勇者強很多時最多再少 20%）
+const RUN_BASE = { normal: .9, gold: .75, legend: .6, forbid: .5, fgold: .4, flegend: .3 };
 function runChance(st) {
   const M = st.M, power = (M.atk0 || M.atk) + (M.hp0 || M.hp) / 6, mine = 4 + me.lv * 2.2;
-  return clamp(.85 - (power - mine) * .035 - (st.elite ? .2 : 0), .2, .9);
+  const base = RUN_BASE[st.fl ? 'flegend' : st.fg ? 'fgold' : st.forbid ? 'forbid' : st.legend ? 'legend' : st.elite ? 'gold' : 'normal'];
+  return clamp(base - clamp((power - mine) * .02, 0, .2), .2, .9);
 }
 async function battleLoop() {
   const st = B.st, M = st.M;
