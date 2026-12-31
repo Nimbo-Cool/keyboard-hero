@@ -127,7 +127,7 @@ input,textarea{font-family:inherit;-webkit-user-select:text;user-select:text}
 .bmid{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
 .bcmd{flex:none;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-content:flex-start;padding:6px;width:100%;max-height:100%;overflow-y:auto;margin:auto;box-sizing:border-box}
 .bcmd.wlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-width:1100px;margin:auto}
-.bcmd.wlist .pbtn{font-size:14px;min-width:0;padding:4px 6px;white-space:normal;overflow-wrap:anywhere;line-height:1.2;overflow:hidden}.bcmd.wlist .wkind{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bcmd.wlist{grid-auto-rows:1fr}
+.bcmd.wlist .pbtn{font-size:14px;min-width:0;padding:4px 6px;white-space:normal;overflow-wrap:anywhere;line-height:1.2;min-height:54px}.bcmd.wlist .wkind{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bcmd.wlist{grid-auto-rows:auto}
 .bcmd .pbtn{font-size:20px;min-width:140px}
 .wkind{font-size:13px;font-weight:800;opacity:.85}
 
@@ -205,7 +205,7 @@ input,textarea{font-family:inherit;-webkit-user-select:text;user-select:text}
 .khint .fdot{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin:0 4px;border:2px solid var(--ink)}
 .result{width:min(640px,96vw);padding:22px 26px;text-align:center}
 .bigstars{font-size:60px;letter-spacing:6px;margin:4px 0}
-.bigstars .s{display:inline-block;color:#c8b896}
+.bigstars .s{display:inline-block;color:#c8b896}.bigstars .s:not(.on) .pxe{filter:brightness(0);opacity:.16}
 .bigstars .s.on{color:#e8b04a;text-shadow:3px 3px 0 #7a4e2d;animation:starpop .5s both}
 @keyframes starpop{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
 .wlist{text-align:left;margin:10px 0;display:flex;flex-direction:column;gap:6px}
@@ -2875,7 +2875,7 @@ function runMini(def, need = 1) {
       const avg = res.reduce((a, r) => a + r.score, 0) / res.length, stars = starsOf(avg), pass = stars >= need;
       $('ov').innerHTML = `<div class="result px"><div style="font-size:50px">${pass ? '🎉' : '💪'}</div><h2 style="margin:4px 0;font-size:28px">${esc(def.title)}　${pass ? '完成！' : '差一點點！'}</h2>${!pass && stars ? `<div style="font-weight:900;color:#c94c4c">這一關要 ${'★'.repeat(need)} 才算過關，再試一次！</div>` : ''}
         <div class="bigstars">${[1, 2, 3].map(k => `<span class="s ${stars >= k ? 'on' : ''}" style="animation-delay:${k * .25}s">★</span>`).join('')}</div>
-        <div style="font-size:20px;font-weight:900">得分 ${Math.round(avg * 100)} 分</div><div style="font-weight:800;color:#7a4e2d">50 分 ★　75 分 ★★　90 分 ★★★</div>
+        <div style="font-size:20px;font-weight:900">得分 ${Math.round(avg * 100)} 分，拿到 ${stars} 顆星</div><div style="font-weight:800;color:#7a4e2d">50 分 ★　75 分 ★★　90 分 ★★★</div>
         <div class="wlist">${res.map(r => `<div class="wrow"><span class="wn">${esc(r.title)}</span><span class="wb"><i style="width:${Math.round(r.score * 100)}%"></i></span><span class="wv">${Math.round(r.score * 100)}</span></div>`).join('')}</div>
         <div class="rbtns">${pass ? '' : '<button class="pbtn" id="mretry">🔁 再試一次</button>'}<button class="pbtn green" id="mok">${pass ? '好！' : '先離開'}</button></div></div>`;
       [1, 2, 3].forEach(k => { if (stars >= k) setTimeout(SFX.star, k * 250); });
@@ -4544,6 +4544,8 @@ async function battleLoop() {
     if (st.hp <= 0) return endBattle('win');
   }
 }
+// 換武器後，戰鬥畫面的角色馬上重畫（有穿武器外觀的話，照樣顯示外觀）
+function bhRedraw() { const o = $('bhimg'); if (!o) return; const c = heroWithWeapon(4); c.id = 'bhimg'; o.replaceWith(c); }
 async function swapWeapon() {
   const M = B.st.M;
   // 弱點武器排前面，其次攻擊力高的；同一把武器只列一次
@@ -4552,7 +4554,7 @@ async function swapWeapon() {
   $('bcmd').classList.add('wlist');
   const v = await cmdButtons(list);
   $('bcmd').classList.remove('wlist');
-  if (v) { me.eq = v; saveMe(); await say(`換上 ${WEAPONS[v].n}！`, 700); }
+  if (v) { me.eq = v; saveMe(); bhRedraw(); await say(`換上 ${WEAPONS[v].n}！`, 700); }
 }
 async function useItem() {
   const st = B.st;
